@@ -1,6 +1,6 @@
 # 测试开发简历候选描述
 
-候选描述中的结果均来自本地归档。对外投递时按实际分工核对贡献归属。
+候选描述的结果可通过本地归档和公开仓库 `main` 分支的 GitHub Actions 运行记录核对。对外投递时按实际分工核对贡献归属。[GitHub 仓库](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio)
 
 ## FastAPI 自动化回归
 
@@ -36,6 +36,7 @@
 
 - 开发标准库 JUnit 诊断 CLI，支持分项与合并报告、参数化用例去重和基线差异，输出 Markdown/JSON。用 36 条单元测试验证解析、状态分类、CLI 退出码与证据路径处理。证据见 [CLI 验证记录](../tools/qa_triage/examples/验证记录.md)。
 - 将诊断接入 PowerShell 入口和 GitHub Actions，按环境和用例范围选取基线，保留原测试失败状态并输出脱敏诊断。使用真实 Chromium 演练和同范围模拟报告验证失败归类及恢复路径。证据见 [验收记录](ACCEPTANCE.md) 和 [CLI 验证记录](../tools/qa_triage/examples/验证记录.md)。
+- 定位 GitHub Actions 登录 shell 的退出码缺陷。Run #1（`5206807`）通过 36 条 CLI 单测和 25 条回归，数据库残留为 0，已生成 Job Summary 并上传 `qa-diagnostics`。步骤的显式 `exit "$code"` 触发 Ubuntu `~/.bash_logout`，其中的 `clear_console -q` 将退出码 0 覆写为 1，导致作业失败。提交 `6aaa222` 改用 `(exit "$code")` 后，Run #2 云端全绿，Job Summary 记录 25 条回归全部通过，上传 `qa-diagnostics` 和 `qa-baseline-junit`。[FastAPI regression #1](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51748625890)、[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117)
 
 **面试追问** · API/UI 跑失败以后怎样继续诊断，同时保留 CI 失败状态？
 
@@ -45,4 +46,4 @@
 | --- | --- |
 | 模板自带功能 | 被测应用及其常规测试入口 |
 | 本人新增工作 | JUnit 诊断 CLI、基线选择、诊断证据关联、CI 编排与脱敏 |
-| 待确认贡献 | GitHub 实际触发、跨运行下载权限和团队采用情况 |
+| 待确认贡献 | Run #2 已在云端上传 `qa-baseline-junit`。跨运行下载和基线对比待后续运行记录核验（如 Run #3）。团队采用情况待确认。 |

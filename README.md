@@ -98,4 +98,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 perf
 
 工作流使用 `contents: read` 检出代码，使用 `actions: read` 读取同工作流、同源仓库和分支的上次成功运行及其 JUnit。找不到可比基线时生成本轮摘要。上传范围和基线选择细节见 [运行与基线约定](docs/conventions.md)。
 
-当前仓库没有远程。云端运行尚未发生，云端表现以之后 GitHub Actions 的真实运行记录为准。Windows 本地验证与产物见 [验收记录](docs/ACCEPTANCE.md)。
+公开仓库的 `main` 分支已有两轮云端实测。[GitHub 仓库](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio)
+
+- Run #1（提交 `5206807`，总耗时 `2m 20s`，`Failure`）通过 36 条 CLI 单测和 25 条回归，API 和 UI 的 pytest 退出码均为 0，数据库残留为 0。Job Summary 正常渲染，上传 `qa-diagnostics`（`2.22 KB`）。作业失败定位到 `bash -leo pipefail` 登录 shell 中的显式 `exit "$code"`，它触发了 Ubuntu `~/.bash_logout` 中的 `clear_console -q`，将退出码 0 覆写为 1。[FastAPI regression #1](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51748625890)
+- Run #2（提交 `6aaa222`，总耗时 `2m 16s`，`regression` 作业 `2m 9s`，`Success`）改用 `(exit "$code")` 后云端全绿。Job Summary 显示“本次共 25 条，通过 25，失败 0，错误 0，跳过 0”和“首次分析（无基线），仅展示本轮摘要”。成功上传 `qa-diagnostics`（`2.21 KB`）和 `qa-baseline-junit`（`1.15 KB`）。[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117)
+
+Run #2 是首个成功运行，已在云端上传 `qa-baseline-junit`。使用 `actions: read` 跨运行下载该产物并进行基线对比，待后续运行记录核验（如 Run #3）。[本地验证与云端验收记录](docs/ACCEPTANCE.md)

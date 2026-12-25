@@ -30,7 +30,15 @@
 | `qa.ps1 triage` 支持最新及指定轮次，选择本地可比基线并落盘两种输出 | 通过 | [正常回归诊断](../artifacts/runs/20261225T064753125-local-regression/triage.md)、[正常回归 JSON](../artifacts/runs/20261225T064753125-local-regression/triage.json)、[指定演练摘要](../artifacts/runs/20261225T060915870-local-drill/triage.md) |
 | 工作流通过 actionlint，PR/push 执行 API、UI 和 CLI 测试，正式压测仅在本地运行 | 通过 | [工作流](../.github/workflows/qa.yml)、[actionlint 日志](../artifacts/stage4/actionlint.log)、[本地性能入口](../README.md#项目-2--fastapi-分页性能优化) |
 | 本地同序验证正常归档、失败后继续诊断、摘要写出、脱敏收集和失败状态保留 | 通过 | [成功摘要](../artifacts/stage4/success-step-summary.md)、[失败摘要](../artifacts/stage4/failure-step-summary.md)、[失败退出状态](../artifacts/stage4/failure-outcomes.json)、[脱敏检查](../artifacts/stage4/artifact-check.log)、[失败归档](../artifacts/stage4/failure-diagnostics.zip) |
-| GitHub runner 在线执行、跨运行下载和真实产物上传 | 阻塞 | 当前仓库无远程。云端运行尚未发生，以 GitHub Actions 的真实运行记录为准。[工作流](../.github/workflows/qa.yml) |
+| GitHub runner 在线执行、Job Summary 渲染及诊断和基线产物上传 | 通过 | `regression` 作业成功，25 条回归全部通过，上传 `qa-diagnostics` 和 `qa-baseline-junit`。[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117) |
+| 使用 `actions: read` 跨运行下载 `qa-baseline-junit` 并进行基线对比 | 待验证 | Run #2 是首个成功运行，已上传基线产物。跨运行下载与基线对比待后续运行记录核验（如 Run #3）。[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117) |
+
+## GitHub Actions 云端实测
+
+以下两轮均在公开仓库的 `main` 分支执行。[GitHub 仓库](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio)
+
+- Run #1 使用提交 `5206807`，总耗时 `2m 20s`，状态为 `Failure`。36 条 CLI 单测和 25 条回归均通过，日志显示 `API pytest exit code: 0` 和 `UI pytest exit code: 0`，数据库残留为 0。Job Summary 正常渲染，并上传 `qa-diagnostics`（`2.22 KB`）。缺陷定位到 `bash -leo pipefail` 登录 shell 中的显式 `exit "$code"`，它触发 Ubuntu `~/.bash_logout` 执行 `clear_console -q`，将退出码 0 覆写为 1。[FastAPI regression #1](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51748625890)
+- Run #2 使用提交 `6aaa222`，将 API、Chromium 和诊断步骤的退出改为 `(exit "$code")`。总耗时 `2m 16s`，`regression` 作业耗时 `2m 9s`，状态为 `Success`，云端全绿且 0 错误。Job Summary 显示“本次共 25 条，通过 25，失败 0，错误 0，跳过 0”和“首次分析（无基线），仅展示本轮摘要”。成功上传 `qa-diagnostics`（`2.21 KB`）和 `qa-baseline-junit`（`1.15 KB`）。[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117)
 
 ## 阶段 4 本地验证
 
