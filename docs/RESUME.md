@@ -33,11 +33,11 @@
 | 本人新增工作 | 隔离数据夹具、Locust 对照、执行计划分析、复合索引迁移和写入探针 |
 | 待确认贡献 | 生产负载代表性、生产数据库迁移执行和线上收益 |
 
-## CI 制品脱敏与增量门禁
+## Allure 报告、CI 产物脱敏与增量门禁
 
-- 用 `qa_ci_artifacts.py` 重建脱敏 JUnit、Allure 结果、日志和浏览器证据。由 Allure 负责报告展示、失败分类、附件和历史趋势。本地 CI 等价验证覆盖真实测试 JWT、`.env` 凭据、掩码布局截图和嵌套 trace。 [阶段 8a 验收](ACCEPTANCE.md#阶段-8a-allure-与增量门禁)
-- 用 `qa-triage` 比较同分支上次成功基线，在 Step Summary 展示新增失败、持续失败和恢复。可比基线存在时启用 `--fail-on-new-failure`。JUnit 解析、状态变化和退出码相关的 36 条单元测试全通过。 [CLI 验证记录](../tools/qa_triage/examples/验证记录.md)
-- 定位 GitHub Actions 登录 shell 的退出码缺陷。Run #1（`5206807`）通过 36 条 CLI 单测和 25 条回归，数据库残留为 0，已生成 Job Summary 并上传 `qa-diagnostics`。步骤的显式 `exit "$code"` 触发 Ubuntu `~/.bash_logout`，其中的 `clear_console -q` 将退出码 0 覆写为 1，导致作业失败。提交 `6aaa222` 改用 `(exit "$code")` 后，Run #2 云端全绿，Job Summary 记录 25 条回归全部通过，上传 `qa-diagnostics` 和 `qa-baseline-junit`。[FastAPI regression #1](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51748625890)、[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117)
+- 接入 `allure-pytest` 和 Allure CLI，直接使用 Allure 的报告展示、原生失败分类、截图附件和跨运行趋势。Run #4 从脱敏结果生成并上传 HTML 报告、JUnit 与 Allure 历史基线及诊断产物，25 条回归全过、数据库残留为 0。[FastAPI regression #4](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51767843437)
+- 用 Python 标准库实现 `qa_ci_artifacts.py` 和 `qa-triage`，上传前清除 JUnit、日志、Allure 结果和 Chromium trace 中的凭据，对比同分支成功基线，在 Step Summary 展示新增失败、持续失败与恢复，并支持新增失败门禁。36 条单元测试全通过，本地故障演练验证门禁退出 1。[CLI 验证记录](../tools/qa_triage/examples/验证记录.md)、[阶段 8a 验收](ACCEPTANCE.md#阶段-8a-allure-与增量门禁)
+- 修复 Bash 登录 shell 覆盖 pytest 退出码的问题，GitHub Actions 保留测试状态并自动继承同分支的 JUnit 基线与 Allure 历史。Allure 接入后 Run #4/#5 连续成功。Run #5 下载 Run #4 的基线，生成带历史趋势的报告，25 条回归全过，新增失败、持续失败和恢复各 0。[退出码缺陷与修复记录](ACCEPTANCE.md#allure-接入前的运行)、[FastAPI regression #5](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51768337594)
 
 **面试追问** · API/UI 跑失败以后怎样继续诊断，同时保留 CI 失败状态？
 
@@ -47,4 +47,4 @@
 | --- | --- |
 | 模板自带功能 | 被测应用及其常规测试入口 |
 | 本人新增工作 | Allure 接入、CI 产物脱敏、同分支基线选择和 Step Summary 增量门禁 |
-| 云端验证范围 | Run #1、#2 是 Allure 接入前的历史记录。带 Allure 的报告上传、跨运行历史继承与门禁待推送后核验。 |
+| 云端验证范围 | **通过**。提交 `497e006` 的 Run #4 和 #5 均生成并上传脱敏报告及基线。Run #5 继承 Run #4 的 JUnit 与 Allure 历史并完成增量对比。[阶段 8c 云端验收](ACCEPTANCE.md#阶段-8c-allure-云端验收) |

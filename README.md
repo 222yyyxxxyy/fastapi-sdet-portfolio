@@ -124,9 +124,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 perf
 
 `qa-triage` 是仓库内的增量摘要和门禁。它把新增失败、持续失败、恢复写入 GitHub Step Summary。有可比基线时使用 `--fail-on-new-failure`，找不到基线时展示本轮摘要。成功运行上传 `qa-baseline`，下一轮用 `actions: read` 下载同源仓库、同分支的成功基线，复用其中的 JUnit 和 Allure 历史。报告生成和上传在测试失败后继续执行，测试步骤保留 pytest 的退出码。 [运行与基线约定](docs/conventions.md)
 
-公开仓库的 `main` 分支已有两轮云端实测。[GitHub 仓库](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio)
+公开仓库的 `main` 分支保留了退出码缺陷定位、修复和 Allure 接入后的云端记录。[GitHub 仓库](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio)
 
 - Run #1（提交 `5206807`，总耗时 `2m 20s`，`Failure`）通过 36 条 CLI 单测和 25 条回归，API 和 UI 的 pytest 退出码均为 0，数据库残留为 0。Job Summary 正常渲染，上传 `qa-diagnostics`（`2.22 KB`）。作业失败定位到 `bash -leo pipefail` 登录 shell 中的显式 `exit "$code"`，它触发了 Ubuntu `~/.bash_logout` 中的 `clear_console -q`，将退出码 0 覆写为 1。[FastAPI regression #1](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51748625890)
 - Run #2（提交 `6aaa222`，总耗时 `2m 16s`，`regression` 作业 `2m 9s`，`Success`）改用 `(exit "$code")` 后云端全绿。Job Summary 显示“本次共 25 条，通过 25，失败 0，错误 0，跳过 0”和“首次分析（无基线），仅展示本轮摘要”。成功上传 `qa-diagnostics`（`2.21 KB`）和 `qa-baseline-junit`（`1.15 KB`）。[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117)
 
-上述记录来自 Allure 接入前的工作流。本阶段已在本地验证 Allure 报告、趋势和 CI 脱敏流程，云端执行与跨运行历史继承待推送后验证。 [本地验证与云端验收记录](docs/ACCEPTANCE.md)
+- **Allure 报告生成与上传通过。** Run #4 由提交 `497e006` 推送至 `main` 触发，总耗时 `2m 4s`，`regression` 作业 `1m 58s`，状态 `Success`，0 错误。校验 SHA-256 后安装 Allure `2.34.1`，36 条 CLI 单测与 25 条回归（20 API、5 Chromium UI）全过，数据库残留 0。由脱敏结果生成 HTML 并上传 `allure-report`（`1010 KB`）、`qa-baseline`（`3.41 KB`，含 JUnit 和 Allure `history/`）、`qa-diagnostics`（`2.43 KB`）。Run #3 使用旧产物名 `qa-baseline-junit`，因此本轮摘要记录 25 条通过、无可比基线。[FastAPI regression #4](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51767843437)
+- **同分支基线与 Allure 历史继承通过。** Run #5 在 `main` 手动触发同一提交，总耗时 `2m 8s`，`regression` 作业 `2m 1s`，状态 `Success`，0 错误。从 Run #4 下载 `qa-baseline`，继承 JUnit 和 Allure 历史并生成报告。Job Summary 显示 25 条回归全过，新增失败、持续失败和恢复均为 0。上传 `allure-report`（`1010 KB`）、`qa-baseline`（`3.94 KB`）和 `qa-diagnostics`（`2.44 KB`）。[FastAPI regression #5](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51768337594)
+
+[本地验证与云端验收记录](docs/ACCEPTANCE.md)

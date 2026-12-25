@@ -4,7 +4,7 @@
 
 ## 阶段 8a Allure 与增量门禁
 
-Allure 2.34.1 负责报告展示、失败分类、截图附件和历史趋势。`qa_ci_artifacts.py` 负责上传前脱敏，`qa-triage` 在 GitHub Step Summary 展示与同分支成功基线的增量变化，并对新增失败设门禁。以下结果均来自本地，带 Allure 的 GitHub Actions 待推送后验证。
+Allure 2.34.1 负责报告展示、失败分类、截图附件和历史趋势。`qa_ci_artifacts.py` 负责上传前脱敏，`qa-triage` 在 GitHub Step Summary 展示与同分支成功基线的增量变化，并对新增失败设门禁。下表记录本地回归和故障演练。云端报告生成、上传与历史继承见 [GitHub Actions 云端实测](#github-actions-云端实测)。
 
 | 验收项 | 实测结果 | 证据 |
 | --- | --- | --- |
@@ -44,14 +44,26 @@ Allure 2.34.1 负责报告展示、失败分类、截图附件和历史趋势。
 | `qa.ps1 triage` 支持最新及指定轮次，选择本地可比基线并落盘两种输出 | 通过 | [正常回归诊断](../artifacts/runs/20261225T064753125-local-regression/triage.md)、[正常回归 JSON](../artifacts/runs/20261225T064753125-local-regression/triage.json)、[指定演练摘要](../artifacts/runs/20261225T060915870-local-drill/triage.md) |
 | 工作流通过 actionlint，PR/push 执行 API、UI 和 CLI 测试，正式压测仅在本地运行 | 通过 | [工作流](../.github/workflows/qa.yml)、[actionlint 日志](../artifacts/stage4/actionlint.log)、[本地性能入口](../README.md#项目-2--fastapi-分页性能优化) |
 | 本地同序验证正常归档、失败后继续诊断、摘要写出、脱敏收集和失败状态保留 | 通过 | [成功摘要](../artifacts/stage4/success-step-summary.md)、[失败摘要](../artifacts/stage4/failure-step-summary.md)、[失败退出状态](../artifacts/stage4/failure-outcomes.json)、[脱敏检查](../artifacts/stage4/artifact-check.log)、[失败归档](../artifacts/stage4/failure-diagnostics.zip) |
-| GitHub runner 在线执行、Job Summary 渲染及诊断和基线产物上传 | 通过 | `regression` 作业成功，25 条回归全部通过，上传 `qa-diagnostics` 和 `qa-baseline-junit`。[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117) |
-| 使用 `actions: read` 跨运行下载 `qa-baseline-junit` 并进行基线对比 | 待验证 | Run #2 是首个成功运行，已上传基线产物。跨运行下载与基线对比待后续运行记录核验（如 Run #3）。[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117) |
+| GitHub runner 在线执行，从脱敏结果生成 Allure HTML 并上传报告、基线和诊断 | 通过 | Run #4 与 #5 均成功上传 `allure-report`、`qa-baseline`、`qa-diagnostics`。[FastAPI regression #4](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51767843437)、[FastAPI regression #5](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51768337594) |
+| 使用 `actions: read` 跨运行下载同分支 `qa-baseline`，继承 JUnit 基线与 Allure 历史 | 通过 | Run #5 下载 Run #4 的基线，生成带历史趋势的报告。Job Summary 记录新增失败、持续失败和恢复各 0。[FastAPI regression #5](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51768337594) |
 
 ## GitHub Actions 云端实测
 
-以下是 Allure 接入前的历史运行。
+### 阶段 8c Allure 云端验收
 
-以下两轮均在公开仓库的 `main` 分支执行。[GitHub 仓库](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio)
+两轮均使用公开仓库 `main` 分支的提交 `497e006`，状态均为 `Success`，各 0 错误。记录由指挥者核验。[GitHub 仓库](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio)
+
+| 运行 | 触发 | 总耗时 / `regression` 作业 | 上传产物 |
+| --- | --- | --- | --- |
+| [FastAPI regression #4](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51767843437) | `push` | `2m 4s` / `1m 58s` | `allure-report`（`1010 KB`）、`qa-baseline`（`3.41 KB`）、`qa-diagnostics`（`2.43 KB`） |
+| [FastAPI regression #5](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51768337594) | `workflow_dispatch` | `2m 8s` / `2m 1s` | `allure-report`（`1010 KB`）、`qa-baseline`（`3.94 KB`）、`qa-diagnostics`（`2.44 KB`） |
+
+- **Run #4** 校验 SHA-256 后安装 Allure `2.34.1`，36 条 CLI 单测和 25 条回归（20 API、5 Chromium UI）全过，数据库残留为 0。由脱敏结果生成 Allure HTML，归档 `qa-baseline` 含 JUnit 和 Allure `history/`。Job Summary 的「回归增量摘要」显示「本次共 25 条，通过 25，失败 0，错误 0，跳过 0」和「无可比基线，本轮只统计执行结果」。Run #3 使用旧版产物名 `qa-baseline-junit`。
+- **Run #5** 的 `Download last successful baseline for this branch` 下载了 Run #4 的 `qa-baseline`，日志显示 `Baseline candidate run: 51767843437`。`Generate Allure HTML from redacted results` 继承 Allure 历史，输出 `Report successfully generated to artifacts/ci-allure-report`。Job Summary 的「回归增量摘要」显示「本次共 25 条，通过 25，失败 0，错误 0，跳过 0」，新增失败、持续失败和恢复各为 0。`qa-baseline` 从 `3.41 KB` 增至 `3.94 KB`，反映历史累计。
+
+云端 Run #5 验证了有基线时的增量对比。新增失败触发门禁并返回退出码 1 的证据见 [本地 CI 等价复跑](#阶段-8a-allure-与增量门禁)。
+
+### Allure 接入前的运行
 
 - Run #1 使用提交 `5206807`，总耗时 `2m 20s`，状态为 `Failure`。36 条 CLI 单测和 25 条回归均通过，日志显示 `API pytest exit code: 0` 和 `UI pytest exit code: 0`，数据库残留为 0。Job Summary 正常渲染，并上传 `qa-diagnostics`（`2.22 KB`）。缺陷定位到 `bash -leo pipefail` 登录 shell 中的显式 `exit "$code"`，它触发 Ubuntu `~/.bash_logout` 执行 `clear_console -q`，将退出码 0 覆写为 1。[FastAPI regression #1](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51748625890)
 - Run #2 使用提交 `6aaa222`，将 API、Chromium 和诊断步骤的退出改为 `(exit "$code")`。总耗时 `2m 16s`，`regression` 作业耗时 `2m 9s`，状态为 `Success`，云端全绿且 0 错误。Job Summary 显示“本次共 25 条，通过 25，失败 0，错误 0，跳过 0”和“首次分析（无基线），仅展示本轮摘要”。成功上传 `qa-diagnostics`（`2.21 KB`）和 `qa-baseline-junit`（`1.15 KB`）。[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117)
