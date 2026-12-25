@@ -1,4 +1,7 @@
-param([switch]$Stop)
+param(
+    [switch]$Stop,
+    [string]$LogPath
+)
 
 $ErrorActionPreference = 'Stop'
 $runtime = Join-Path $env:LOCALAPPDATA 'FastapiQa'
@@ -38,7 +41,7 @@ if (!(Test-Path -LiteralPath $versionFile)) {
 
 pg_ctl status -D $data *> $null
 if ($LASTEXITCODE -ne 0) {
-    $log = Join-Path $runtime 'postgresql.log'
+    $log = if ($LogPath) { $LogPath } else { Join-Path $runtime 'postgresql.log' }
     Invoke-PostgresCommand { pg_ctl start -D $data -l $log -o '-h 127.0.0.1 -p 55432' -w }
 }
 

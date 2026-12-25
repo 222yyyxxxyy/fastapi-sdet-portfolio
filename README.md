@@ -54,6 +54,19 @@ conda run --no-capture-output -n fastapi-qa314 python -m pytest -m ui --junitxml
 
 默认测试地址为 `http://127.0.0.1:8031`，可用 `QA_BASE_URL` 覆盖。数据库断言使用 `QA_DATABASE_URL`、`DATABASE_URL` 或根目录 `.env` 中的连接串，需指向被测应用使用的数据库。
 
+### 统一入口
+
+按上面的步骤准备 Conda 环境、Chromium 和前端构建，然后在项目根目录运行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 start
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 status
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 regression
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 stop
+```
+
+`start` 在后台启动本地 PostgreSQL 和 uvicorn，并在启动应用前执行迁移和初始数据初始化。已按上文手工启动的 uvicorn 可先用原终端的 Ctrl+C 停止，再交给统一入口管理。运行日志位于 `.qa-runtime/`，回归结果写入 `artifacts/runs/<run_id>/`。统一入口使用本地 QA 应用及其数据库。编号、报告和退出码见 [测试运行与诊断约定](docs/conventions.md)。
+
 ## GitHub Actions
 
 `.github/workflows/qa.yml` 在 PR、推送到 `main` 或手动触发时运行。Ubuntu runner 使用 Conda 安装 Python，单独启动 PostgreSQL 服务，构建 React、执行 Alembic 迁移，然后运行 API 和浏览器测试。每次运行上传 JUnit XML 和服务日志，浏览器失败时还会保留截图和 trace。
