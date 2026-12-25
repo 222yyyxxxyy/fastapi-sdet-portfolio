@@ -1,0 +1,7 @@
+{
+    "run_id":  "20261225T062151442-local-perf",
+    "status":  "failed",
+    "error":  "分页、账号隔离或 count 检查失败: perf-primary@example.com shallow",
+    "started_at":  "2026-12-25T06:21:53.605059+00:00",
+    "finished_at":  "2026-12-25T06:21:55.236796+00:00"
+}

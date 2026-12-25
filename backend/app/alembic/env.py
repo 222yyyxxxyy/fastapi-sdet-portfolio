@@ -2,7 +2,7 @@ import os
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import Index, engine_from_config, pool
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -23,6 +23,12 @@ from app.models import SQLModel  # noqa
 from app.core.config import settings # noqa
 
 target_metadata = SQLModel.metadata
+
+# Keep the index from revision 4870d2afcb19 visible to Alembic autogenerate.
+item_table = target_metadata.tables["item"]
+item_index_name = "ix_item_owner_created_at_desc"
+if all(index.name != item_index_name for index in item_table.indexes):
+    Index(item_index_name, item_table.c.owner_id, item_table.c.created_at.desc())
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

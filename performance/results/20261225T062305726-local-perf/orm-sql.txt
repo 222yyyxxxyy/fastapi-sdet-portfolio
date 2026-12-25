@@ -1,0 +1,13 @@
+SELECT count(*) AS count_1
+FROM item
+WHERE item.owner_id = %(owner_id_1)s::UUID
+
+SELECT item.title, item.description, item.id, item.created_at, item.owner_id
+FROM item
+WHERE item.owner_id = %(owner_id_1)s::UUID ORDER BY item.created_at DESC
+ LIMIT %(param_1)s::INTEGER OFFSET %(param_2)s::INTEGER
+
+SELECT item.title, item.description, item.id, item.created_at, item.owner_id
+FROM item
+WHERE item.owner_id = %(owner_id_1)s::UUID ORDER BY item.created_at DESC
+ LIMIT %(param_1)s::INTEGER OFFSET %(param_2)s::INTEGER

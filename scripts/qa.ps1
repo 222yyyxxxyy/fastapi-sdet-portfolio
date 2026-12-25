@@ -3,7 +3,12 @@
     [ValidateSet('start', 'stop', 'status', 'regression', 'perf', 'triage')]
     [string]$Action,
 
-    [switch]$Drill
+    [switch]$Drill,
+
+    [ValidateSet('all', 'prepare', 'run', 'analyze', 'audit', 'cleanup', 'status', 'stop')]
+    [string]$PerfStep = 'all',
+
+    [string]$PerfRunId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -284,7 +289,7 @@ if ($Drill -and $Action -ne 'regression') {
     exit 1
 }
 
-if ($Action -in 'perf', 'triage') {
+if ($Action -eq 'triage') {
     [Console]::Error.WriteLine("${Action}：尚未实现")
     exit 1
 }
@@ -306,6 +311,10 @@ try {
         'stop' { Stop-QaServices }
         'status' { exit (Show-QaStatus) }
         'regression' { exit (Invoke-Regression) }
+        'perf' {
+            . (Join-Path $root 'performance\qa-perf.ps1')
+            Invoke-Perf
+        }
     }
     exit 0
 } catch {

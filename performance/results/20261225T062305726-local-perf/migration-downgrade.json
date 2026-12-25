@@ -1,0 +1,67 @@
+{
+  "revision": "fe56fa70289e",
+  "indexes": {
+    "item_pkey": "CREATE UNIQUE INDEX item_pkey ON public.item USING btree (id)"
+  },
+  "correctness": {
+    "database": "app_perf",
+    "scenario_checks": [
+      {
+        "scenario": "shallow",
+        "email": "perf-primary@example.com",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "skip": 0,
+        "limit": 50,
+        "rows": 50,
+        "api_count": 50000,
+        "db_count": 50000,
+        "full_page": true,
+        "owner_matches": true,
+        "matches_ordered_database_page": true,
+        "count_matches": true,
+        "created_at_strictly_descending": true,
+        "first_created_at": "2025-01-01T16:39:59Z",
+        "last_created_at": "2025-01-01T16:39:01Z"
+      },
+      {
+        "scenario": "deep",
+        "email": "perf-primary@example.com",
+        "owner_id": "10000000-0000-4000-8000-000000000001",
+        "skip": 40000,
+        "limit": 50,
+        "rows": 50,
+        "api_count": 50000,
+        "db_count": 50000,
+        "full_page": true,
+        "owner_matches": true,
+        "matches_ordered_database_page": true,
+        "count_matches": true,
+        "created_at_strictly_descending": true,
+        "first_created_at": "2025-01-01T03:19:59Z",
+        "last_created_at": "2025-01-01T03:19:01Z"
+      },
+      {
+        "scenario": "shallow",
+        "email": "perf-distractor@example.com",
+        "owner_id": "10000000-0000-4000-8000-000000000002",
+        "skip": 0,
+        "limit": 50,
+        "rows": 50,
+        "api_count": 10000,
+        "db_count": 10000,
+        "full_page": true,
+        "owner_matches": true,
+        "matches_ordered_database_page": true,
+        "count_matches": true,
+        "created_at_strictly_descending": true,
+        "first_created_at": "2025-01-01T16:40:00Z",
+        "last_created_at": "2025-01-01T16:35:06Z"
+      }
+    ],
+    "fixture_rows": {
+      "perf-primary@example.com": 50000,
+      "perf-distractor@example.com": 10000
+    },
+    "cross_owner_item_status": 403
+  }
+}

@@ -1,0 +1,46 @@
+{
+    "run_path":  "artifacts/runs/20261225T063537315-local-regression",
+    "complete":  true,
+    "exit_code":  0,
+    "commands":  [
+                     {
+                         "suite":  "api",
+                         "command":  "python -m pytest -m api --junitxml=artifacts/runs/20261225T063537315-local-regression/api.xml",
+                         "exit_code":  0
+                     },
+                     {
+                         "suite":  "ui",
+                         "command":  "python -m pytest -m ui --browser chromium --junitxml=artifacts/runs/20261225T063537315-local-regression/ui.xml --output=artifacts/runs/20261225T063537315-local-regression/playwright --tracing=retain-on-failure --screenshot=only-on-failure",
+                         "exit_code":  0
+                     }
+                 ],
+    "suites":  [
+                   {
+                       "name":  "api",
+                       "tests":  20,
+                       "failures":  0,
+                       "errors":  0,
+                       "skipped":  0,
+                       "seconds":  5.189,
+                       "sha256":  "97D9948015FF95712870351B26B1ABD6B1E4E7D05A962BEEFA940E33061E2DE2"
+                   },
+                   {
+                       "name":  "ui",
+                       "tests":  5,
+                       "failures":  0,
+                       "errors":  0,
+                       "skipped":  0,
+                       "seconds":  9.573,
+                       "sha256":  "05478AA5E0765FDFFA280CD479712D36E65477534C0CBA0538F937C1C366D371"
+                   }
+               ],
+    "residue":  {
+                    "email_prefix":  "qa-cab9c928da064fe78950187a8f2e9fb1-",
+                    "remaining_users":  0,
+                    "remaining_items":  0
+                },
+    "residue_check":  {
+                          "exit_code":  0,
+                          "command":  "python -m qa_tests.residue artifacts/runs/20261225T063537315-local-regression/residue.json"
+                      }
+}

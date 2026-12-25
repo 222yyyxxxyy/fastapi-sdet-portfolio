@@ -1,0 +1,4 @@
+{
+  "item_pkey": "CREATE UNIQUE INDEX item_pkey ON public.item USING btree (id)",
+  "ix_item_owner_created_at_desc": "CREATE INDEX ix_item_owner_created_at_desc ON public.item USING btree (owner_id, created_at DESC)"
+}

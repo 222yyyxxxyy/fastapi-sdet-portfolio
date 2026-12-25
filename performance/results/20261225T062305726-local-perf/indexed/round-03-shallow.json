@@ -1,0 +1,13 @@
+{
+  "scenario": "shallow",
+  "skip": 0,
+  "limit": 50,
+  "users": 4,
+  "warmup_seconds": 8.00364559981972,
+  "warmup_requests": 1365,
+  "warmup_errors": 0,
+  "sample_seconds": 18.0,
+  "requests": 3026,
+  "errors": 0,
+  "aborted": false
+}

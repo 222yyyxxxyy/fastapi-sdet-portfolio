@@ -1,0 +1,8 @@
+Aggregate  (cost=2142.82..2142.84 rows=1 width=8) (actual time=8.001..8.002 rows=1.00 loops=1)
+  Buffers: shared hit=1268
+  ->  Seq Scan on item  (cost=0.00..2018.00 rows=49930 width=0) (actual time=0.017..5.921 rows=50000.00 loops=1)
+        Filter: (owner_id = '10000000-0000-4000-8000-000000000001'::uuid)
+        Rows Removed by Filter: 10000
+        Buffers: shared hit=1268
+Planning Time: 0.076 ms
+Execution Time: 8.020 ms

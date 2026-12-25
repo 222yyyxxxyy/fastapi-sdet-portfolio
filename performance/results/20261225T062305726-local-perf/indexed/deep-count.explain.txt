@@ -1,0 +1,9 @@
+Aggregate  (cost=1999.01..1999.02 rows=1 width=8) (actual time=6.262..6.263 rows=1.00 loops=1)
+  Buffers: shared hit=250
+  ->  Index Only Scan using ix_item_owner_created_at_desc on item  (cost=0.41..1874.19 rows=49930 width=0) (actual time=0.019..4.091 rows=50000.00 loops=1)
+        Index Cond: (owner_id = '10000000-0000-4000-8000-000000000001'::uuid)
+        Heap Fetches: 0
+        Index Searches: 1
+        Buffers: shared hit=250
+Planning Time: 0.083 ms
+Execution Time: 6.286 ms

@@ -1,0 +1,9 @@
+{
+  "database": "fastapi_qa",
+  "read_only": true,
+  "schema_present": true,
+  "users": 1,
+  "items": 0,
+  "fixture_users": 0,
+  "fixture_items": 0
+}

@@ -73,3 +73,32 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 regression
 ## GitHub Actions
 
 `.github/workflows/qa.yml` 在 PR、推送到 `main` 或手动触发时运行。Ubuntu runner 使用 Conda 安装 Python，单独启动 PostgreSQL 服务，构建 React、执行 Alembic 迁移，然后运行 API 和浏览器测试。每次运行上传 JUnit XML 和服务日志，浏览器失败时还会保留截图和 trace。
+
+## 项目 2 · FastAPI 分页性能优化
+
+Locust 压测普通账号的 `GET /api/v1/items/?limit=50`，交替测量 `skip=0` 和 `skip=40000`。实验使用 PostgreSQL 独立库 `app_perf` 和独立应用 `127.0.0.1:8032`，主账号有 50,000 条，干扰账号有 10,000 条。实验过程临时切换一个复合索引，完成后恢复本轮开始时的索引状态。实验记录、逐轮对照和执行计划见 [性能报告](performance/REPORT.md)。
+
+完成上方后端环境准备并生成本地 `.env` 后，从仓库根目录执行。首次执行 `qa.ps1 start` 时会从 `.env.example` 创建该文件。`fastapi-perf` 所需包均来自 `conda-forge`。运行时避开其他负载，`qa.ps1` 使用同一把本地操作锁阻止回归与正式压测重叠。
+
+```powershell
+conda env create -f performance/environment.yml
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 perf
+```
+
+分步执行时，`prepare` 启动服务、升级隔离库、写入夹具并更新 PostgreSQL 统计信息。`run` 执行正确性检查、两组压测、执行计划、写入探针和汇总。`analyze` 从请求 CSV 重算汇总。`audit` 只读检查回归库是否残留性能夹具。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 perf -PerfStep prepare
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 perf -PerfStep run
+$perfRunId = Read-Host '输入本轮运行编号'
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 perf -PerfStep analyze -PerfRunId $perfRunId
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 perf -PerfStep audit -PerfRunId $perfRunId
+```
+
+结果保存到 `performance/results/<run_id>/`，服务日志保存到 `.qa-runtime/perf-uvicorn.*.log`。`cleanup` 清除本实验的两个账号和关联条目。`stop` 停止性能应用，共享的 PostgreSQL 可在两个应用均无需使用时通过 `qa.ps1 stop` 停止。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 perf -PerfStep status
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 perf -PerfStep cleanup
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 perf -PerfStep stop
+```

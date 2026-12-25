@@ -1,0 +1,9 @@
+Insert on perf_write_probe  (cost=0.00..212.50 rows=0 width=0) (actual time=21.797..21.798 rows=0.00 loops=1)
+  Buffers: shared hit=15231 dirtied=125 written=125
+  WAL: records=10019 bytes=1362968
+  ->  Function Scan on generate_series data  (cost=0.00..212.50 rows=5000 width=1072) (actual time=0.288..7.359 rows=5000.00 loops=1)
+Planning:
+  Buffers: shared hit=12
+Planning Time: 0.113 ms
+Trigger for constraint perf_write_probe_owner_id_fkey: time=37.626 calls=5000
+Execution Time: 59.823 ms

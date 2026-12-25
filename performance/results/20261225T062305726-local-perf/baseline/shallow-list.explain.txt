@@ -1,0 +1,14 @@
+Limit  (cost=3676.64..3676.76 rows=50 width=136) (actual time=23.236..23.242 rows=50.00 loops=1)
+  Buffers: shared hit=1271
+  ->  Sort  (cost=3676.64..3801.46 rows=49930 width=136) (actual time=23.235..23.237 rows=50.00 loops=1)
+        Sort Key: created_at DESC
+        Sort Method: top-N heapsort  Memory: 51kB
+        Buffers: shared hit=1271
+        ->  Seq Scan on item  (cost=0.00..2018.00 rows=49930 width=136) (actual time=0.017..11.844 rows=50000.00 loops=1)
+              Filter: (owner_id = '10000000-0000-4000-8000-000000000001'::uuid)
+              Rows Removed by Filter: 10000
+              Buffers: shared hit=1268
+Planning:
+  Buffers: shared hit=43
+Planning Time: 0.462 ms
+Execution Time: 23.272 ms

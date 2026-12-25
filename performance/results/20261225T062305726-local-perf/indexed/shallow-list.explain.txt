@@ -1,0 +1,10 @@
+Limit  (cost=0.41..6.20 rows=50 width=136) (actual time=0.079..0.098 rows=50.00 loops=1)
+  Buffers: shared hit=2 read=3
+  ->  Index Scan using ix_item_owner_created_at_desc on item  (cost=0.41..5776.45 rows=49930 width=136) (actual time=0.078..0.092 rows=50.00 loops=1)
+        Index Cond: (owner_id = '10000000-0000-4000-8000-000000000001'::uuid)
+        Index Searches: 1
+        Buffers: shared hit=2 read=3
+Planning:
+  Buffers: shared hit=44 read=1
+Planning Time: 0.789 ms
+Execution Time: 0.120 ms

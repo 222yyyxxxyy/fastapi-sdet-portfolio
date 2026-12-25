@@ -1,0 +1,12 @@
+Limit  (cost=9430.44..9430.57 rows=50 width=136) (actual time=50.424..50.432 rows=50.00 loops=1)
+  Buffers: shared hit=1268, temp read=792 written=939
+  ->  Sort  (cost=9330.44..9455.27 rows=49930 width=136) (actual time=44.013..49.085 rows=40050.00 loops=1)
+        Sort Key: created_at DESC
+        Sort Method: external merge  Disk: 7488kB
+        Buffers: shared hit=1268, temp read=792 written=939
+        ->  Seq Scan on item  (cost=0.00..2018.00 rows=49930 width=136) (actual time=0.011..9.199 rows=50000.00 loops=1)
+              Filter: (owner_id = '10000000-0000-4000-8000-000000000001'::uuid)
+              Rows Removed by Filter: 10000
+              Buffers: shared hit=1268
+Planning Time: 0.074 ms
+Execution Time: 51.651 ms

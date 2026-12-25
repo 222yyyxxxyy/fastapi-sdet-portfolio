@@ -1,0 +1,11 @@
+name: fastapi-perf
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.13.18
+  - locust=2.47.0
+  - gevent=26.9.0
+  - requests=2.34.2
+  - psycopg=3.3.11
+  - argon2-cffi=25.1.0
