@@ -8,14 +8,20 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   regression:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      QA_RAW: artifacts/ci-raw
+      QA_PUBLISH: artifacts/ci-diagnostics
+      QA_HISTORY: artifacts/ci-history
+      QA_BASELINE: artifacts/ci-baseline
     defaults:
       run:
-        shell: bash -el {0}
+        shell: bash -leo pipefail {0}
     services:
       postgres:
         image: postgres:18
@@ -40,14 +46,29 @@ jobs:
           activate-environment: fastapi-qa314
           environment-file: environment.yml
           channel-priority: strict
+
+      - name: Install qa-triage in its own Conda environment
+        id: triage_env
+        run: |
+          conda env create --file tools/qa_triage/environment.yml
+          conda run -n qa-triage python -m pip install --no-deps --no-build-isolation -e tools/qa_triage
+
+      - name: Run qa-triage unit tests
+        run: conda run --no-capture-output -n qa-triage python -m pytest tools/qa_triage/tests
+
       - uses: oven-sh/setup-bun@v2
+        if: ${{ !cancelled() && steps.triage_env.outcome == 'success' }}
         with:
           bun-version: 1.3.14
 
       - name: Install backend and QA dependencies
+        id: backend
+        if: ${{ !cancelled() && steps.triage_env.outcome == 'success' }}
         run: python -m pip install ./backend -r requirements-qa.txt
 
       - name: Build React frontend
+        id: frontend
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
         env:
           VITE_API_URL: /
         run: |
@@ -55,35 +76,121 @@ jobs:
           bun run --filter frontend build
 
       - name: Install Chromium and browser dependencies
+        id: chromium
+        if: ${{ !cancelled() && steps.frontend.outcome == 'success' }}
         run: python -m playwright install --with-deps chromium
 
       - name: Migrate database and start application
         id: start
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
         run: |
-          mkdir -p artifacts
-          cp .env.example .env
-          cd backend
-          python -m alembic upgrade head
-          python -m app.initial_data
-          python -m uvicorn app.main:app --host 127.0.0.1 --port 8031 > ../artifacts/server.log 2>&1 &
+          mkdir -p "$QA_RAW"
+          QA_RUN_TOKEN="$(python -c 'import uuid; print(uuid.uuid4().hex)')"
+          printf 'QA_RUN_TOKEN=%s\n' "$QA_RUN_TOKEN" >> "$GITHUB_ENV"
+          grep -Ev '^(SECRET_KEY|FIRST_SUPERUSER_PASSWORD)=' .env.example > .env
+          printf 'SECRET_KEY=%s\nFIRST_SUPERUSER_PASSWORD=%s\n' \
+            "$(openssl rand -hex 32)" "$(openssl rand -hex 16)" >> .env
+          (
+            cd backend
+            python -m alembic upgrade head
+            python -m app.initial_data
+            python -m uvicorn app.main:app --host 127.0.0.1 --port 8031 &
+          ) > "$QA_RAW/server.log" 2>&1
           curl --fail --silent --show-error --max-time 3 --retry 20 --retry-delay 1 --retry-connrefused \
             http://127.0.0.1:8031/api/v1/utils/health-check/
           curl --fail --silent --show-error --max-time 3 -H 'Accept: text/html' \
             http://127.0.0.1:8031/login > /dev/null
 
       - name: Run API and database regression
-        run: python -m pytest -m api --junitxml=artifacts/api.xml
-
-      - name: Run browser smoke tests
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: |
-          python -m pytest -m ui --junitxml=artifacts/ui.xml \
-            --output=artifacts/playwright --tracing=retain-on-failure --screenshot=only-on-failure
+          code=0
+          python -m pytest -m api --junitxml="$QA_RAW/api.xml" > "$QA_RAW/api.log" 2>&1 || code=$?
+          printf '%s\n' "$code" > "$QA_RAW/api.exit"
+          echo "API pytest exit code: $code"
+          exit "$code"
+
+      - name: Run Chromium browser regression
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        env:
+          QA_MASK_SCREENSHOTS: '1'
+        run: |
+          code=0
+          python -m pytest -m ui --browser chromium --junitxml="$QA_RAW/ui.xml" \
+            --output="$QA_RAW/playwright" --tracing=retain-on-failure --screenshot=off \
+            > "$QA_RAW/ui.log" 2>&1 || code=$?
+          printf '%s\n' "$code" > "$QA_RAW/ui.exit"
+          echo "UI pytest exit code: $code"
+          exit "$code"
+
+      - name: Check database residue
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: python -m qa_tests.residue "$QA_RAW/residue.json"
+
+      - name: Download last successful baseline for this branch
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          if ! baseline_id="$(
+            gh api --method GET --paginate --slurp \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/qa.yml/runs" \
+              -f branch="$HEAD_BRANCH" -f status=success -F per_page=100 |
+            jq -r --arg repo "$HEAD_REPOSITORY" --argjson current "$GITHUB_RUN_NUMBER" \
+              '[.[].workflow_runs[] | select(.run_number < $current and
+                .status == "completed" and .conclusion == "success" and
+                .head_repository.full_name == $repo)] | max_by(.run_number) | .id // empty'
+          )"; then
+            echo "::warning::Could not query baseline history"
+          elif [[ -n "$baseline_id" ]]; then
+            if gh run download "$baseline_id" --repo "$GITHUB_REPOSITORY" \
+              --name qa-baseline-junit --dir "$QA_HISTORY"; then
+              echo "Baseline candidate run: $baseline_id"
+            else
+              echo "::warning::No downloadable baseline JUnit for run $baseline_id"
+            fi
+          else
+            echo "No previous successful run for this branch"
+          fi
+
+      - name: Generate redacted triage and job summary
+        if: always()
+        run: |
+          code=0
+          conda run --no-capture-output -n qa-triage python scripts/qa_ci_artifacts.py \
+            triage "$QA_RAW" "$QA_PUBLISH" "$QA_HISTORY" || code=$?
+          if [[ -f "$QA_PUBLISH/triage.md" ]]; then
+            cat "$QA_PUBLISH/triage.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '回归诊断未生成，请检查 qa-triage 安装及诊断步骤。' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$code"
 
       - name: Upload regression diagnostics
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: qa-diagnostics
-          path: artifacts/
+          path: |
+            ${{ env.QA_PUBLISH }}/api.xml
+            ${{ env.QA_PUBLISH }}/ui.xml
+            ${{ env.QA_PUBLISH }}/server.log
+            ${{ env.QA_PUBLISH }}/playwright/**/layout.png
+            ${{ env.QA_PUBLISH }}/playwright/**/trace.zip
+            ${{ env.QA_PUBLISH }}/triage.md
+            ${{ env.QA_PUBLISH }}/triage.json
           if-no-files-found: ignore
+
+      - name: Collect successful regression baseline
+        run: |
+          conda run --no-capture-output -n qa-triage python scripts/qa_ci_artifacts.py \
+            baseline "$QA_PUBLISH" "$QA_BASELINE"
+
+      - name: Upload baseline JUnit
+        uses: actions/upload-artifact@v6
+        with:
+          name: qa-baseline-junit
+          path: ${{ env.QA_BASELINE }}/
+          if-no-files-found: error

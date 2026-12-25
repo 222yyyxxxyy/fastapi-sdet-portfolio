@@ -8,7 +8,10 @@
     [ValidateSet('all', 'prepare', 'run', 'analyze', 'audit', 'cleanup', 'status', 'stop')]
     [string]$PerfStep = 'all',
 
-    [string]$PerfRunId
+    [string]$PerfRunId,
+
+    [ValidatePattern('^\d{8}T\d{9}-(local|ci)-[a-z0-9-]+$')]
+    [string]$RunId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -182,6 +185,13 @@ function Invoke-Regression {
     if ($LASTEXITCODE -ne 0) { throw 'Could not determine the working tree status.' }
     $pythonVersion = & $python --version
     if ($LASTEXITCODE -ne 0) { throw 'Could not determine the Python version.' }
+    $config = [IO.File]::ReadAllText((Join-Path $root 'pytest.ini')).Replace("`r`n", "`n")
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try {
+        $configHash = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($config))).Replace('-', '')
+    } finally {
+        $hash.Dispose()
+    }
     $started = [DateTime]::UtcNow
     $suite = if ($Drill) { 'drill' } else { 'regression' }
     $uiMarker = if ($Drill) { 'drill' } else { 'ui' }
@@ -206,6 +216,7 @@ function Invoke-Regression {
         conda_environment = $environment
         python_version = $pythonVersion
         base_url = $baseUrl
+        pytest_config = $configHash
         environment_variables = @{ QA_RUN_TOKEN = $env:QA_RUN_TOKEN; QA_ENABLE_DRILL = $env:QA_ENABLE_DRILL }
         started_at = $started.ToString('o')
         finished_at = $null
@@ -289,8 +300,8 @@ if ($Drill -and $Action -ne 'regression') {
     exit 1
 }
 
-if ($Action -eq 'triage') {
-    [Console]::Error.WriteLine("${Action}：尚未实现")
+if ($RunId -and $Action -ne 'triage') {
+    [Console]::Error.WriteLine('-RunId is only supported with triage.')
     exit 1
 }
 
@@ -298,6 +309,12 @@ $lock = $null
 Push-Location $root
 try {
     $conda = if ($env:CONDA_EXE) { $env:CONDA_EXE } else { (Get-Command conda.exe).Source }
+    if ($Action -eq 'triage') {
+        $triageArgs = @('scripts/qa_run_triage.py')
+        if ($RunId) { $triageArgs += $RunId }
+        & $conda run --no-capture-output -n qa-triage python @triageArgs
+        exit $LASTEXITCODE
+    }
     $activation = & $conda shell.powershell activate $environment | Out-String
     if ($LASTEXITCODE -ne 0) { throw "Could not activate Conda environment $environment." }
     Invoke-Expression $activation

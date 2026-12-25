@@ -16,6 +16,8 @@ python -m pytest tools/qa_triage/tests
 
 ## 用法
 
+在 Windows 上可用 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa.ps1 triage` 分析最新本地归档，加 `-RunId <run_id>` 可指定一轮。入口自动选择可比基线，把 Markdown 和 JSON 写回该运行目录。基线要求见 [运行约定](../../docs/conventions.md)。
+
 ```powershell
 # 合并报告，无基线
 qa-triage --current artifacts/regression.xml
@@ -29,7 +31,7 @@ qa-triage --current artifacts/api.xml artifacts/ui.xml --json -
 
 各侧路径列表可包含多个文件和目录。目录只读取直属的 `.xml` 文件，扩展名大小写均可。输出中的路径如果位于当前工作目录下，则显示为相对路径，其余显示为绝对路径。文件输出为 UTF-8，会覆盖同名输出文件，父目录须已存在。默认向标准输出写 Markdown。指定 `--json -` 时默认只向标准输出写 JSON，可同时用 `--markdown <文件>` 保存 Markdown。
 
-GitHub Actions 中可把 Markdown 追加到步骤摘要，同时把 JSON 作为上传产物。以下为 Bash 命令，`current/` 和 `baseline/` 是 CI 已下载的 JUnit 目录。
+GitHub Actions 先生成脱敏 JUnit，再运行 CLI 并将 Markdown 追加到步骤摘要。工作流见 [qa.yml](../../.github/workflows/qa.yml)。以下 Bash 示例使用两份已经准备好的 JUnit 目录。
 
 ```bash
 qa-triage --current current --baseline baseline --json triage.json >> "$GITHUB_STEP_SUMMARY"

@@ -1,16 +1,47 @@
 import os
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Error, Page, expect
 
 from qa_tests.database import connect_database
 from qa_tests.residue import email_prefix
 
 collect_ignore = [] if os.environ.get("QA_ENABLE_DRILL") == "1" else ["test_drill.py"]
+
+# Preserve page layout while excluding text, controls with user input, and images.
+SCREENSHOT_STYLE = """
+*, *::before, *::after, *::placeholder {
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    text-shadow: none !important;
+    background-image: none !important;
+    caret-color: transparent !important;
+}
+input, textarea, select, [contenteditable], img, svg, canvas, video,
+iframe, object, embed { visibility: hidden !important; }
+"""
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item):
+    report = yield
+    if (os.environ.get("QA_MASK_SCREENSHOTS") == "1" and report.failed
+            and report.when in {"setup", "call"}):
+        page = item.funcargs.get("page")
+        output = item.funcargs.get("output_path")
+        if page is not None and output is not None and not page.is_closed():
+            path = Path(output) / "layout.png"
+            try:
+                page.screenshot(path=path, style=SCREENSHOT_STYLE,
+                                animations="disabled", timeout=5000)
+            except Error:
+                pass
+    return report
 
 
 @pytest.fixture(scope="session")
