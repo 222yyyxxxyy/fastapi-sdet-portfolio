@@ -1,0 +1,53 @@
+{
+  "current": {
+    "reports": [
+      "artifacts/runs/20261225T060915870-local-drill/ui.xml"
+    ],
+    "counts": {
+      "total": 1,
+      "passed": 0,
+      "skipped": 0,
+      "failed": 1,
+      "error": 0
+    },
+    "skipped": [],
+    "evidence": [
+      {
+        "kind": "screenshot",
+        "path": "artifacts/runs/20261225T060915870-local-drill/playwright/qa-tests-test-drill-py-test-drill-captures-missing-item-in-browser-chromium/test-failed-1.png"
+      },
+      {
+        "kind": "server_log",
+        "path": "artifacts/runs/20261225T060915870-local-drill/server.log"
+      },
+      {
+        "kind": "trace",
+        "path": "artifacts/runs/20261225T060915870-local-drill/playwright/qa-tests-test-drill-py-test-drill-captures-missing-item-in-browser-chromium/trace.zip"
+      }
+    ],
+    "cases": [
+      {
+        "id": "qa_tests.test_drill::test_drill_captures_missing_item_in_browser[chromium]",
+        "status": "failed",
+        "report": "artifacts/runs/20261225T060915870-local-drill/ui.xml",
+        "evidence": [
+          {
+            "kind": "screenshot",
+            "path": "artifacts/runs/20261225T060915870-local-drill/playwright/qa-tests-test-drill-py-test-drill-captures-missing-item-in-browser-chromium/test-failed-1.png"
+          },
+          {
+            "kind": "trace",
+            "path": "artifacts/runs/20261225T060915870-local-drill/playwright/qa-tests-test-drill-py-test-drill-captures-missing-item-in-browser-chromium/trace.zip"
+          }
+        ],
+        "hint": {
+          "category": "断言",
+          "message": "AssertionError: 故障演练预期失败：条目页不存在该标题"
+        }
+      }
+    ]
+  },
+  "baseline": null,
+  "changes": null,
+  "warnings": []
+}

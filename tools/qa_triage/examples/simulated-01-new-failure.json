@@ -1,0 +1,202 @@
+{
+  "current": {
+    "reports": [
+      "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml"
+    ],
+    "counts": {
+      "total": 25,
+      "passed": 24,
+      "skipped": 0,
+      "failed": 1,
+      "error": 0
+    },
+    "skipped": [],
+    "evidence": [],
+    "cases": [
+      {
+        "id": "qa_tests.test_api::test_anonymous_user_cannot_list_items",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_invalid_item_title_is_rejected[empty]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_invalid_item_title_is_rejected[missing]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_field_length_boundary[max-description-create]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_field_length_boundary[max-description-update]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_field_length_boundary[max-title-create]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_field_length_boundary[max-title-update]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_field_length_boundary[over-max-description-create]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_field_length_boundary[over-max-description-update]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_field_length_boundary[over-max-title-create]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_field_length_boundary[over-max-title-update]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_lifecycle_is_persisted_in_postgresql",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_pagination_uses_owner_total_and_offset[first-page]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_pagination_uses_owner_total_and_offset[offset-page]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_pagination_uses_owner_total_and_offset[out-of-range]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_pagination_uses_owner_total_and_offset[partial-last-page]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_items_are_isolated_between_accounts",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_login_token_identifies_registered_account",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_unknown_item_returns_not_found",
+        "status": "failed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": [],
+        "hint": {
+          "category": "断言",
+          "message": "AssertionError: 模拟 API 返回码异常，预期 404 实际 500"
+        }
+      },
+      {
+        "id": "qa_tests.test_api::test_wrong_password_is_rejected",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_ui::test_bad_password_displays_error_and_keeps_login_page[chromium]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_ui::test_item_added_through_ui_survives_reload[chromium]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_ui::test_item_deleted_through_ui_stays_deleted_after_reload[chromium]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_ui::test_item_edited_through_ui_survives_reload[chromium]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_ui::test_logged_out_user_is_redirected_to_login[chromium]",
+        "status": "passed",
+        "report": "tools/qa_triage/tests/fixtures/simulated/01-simulated-new-failure.xml",
+        "evidence": []
+      }
+    ]
+  },
+  "baseline": {
+    "reports": [
+      "artifacts/runs/20261225T060817910-local-regression/api.xml",
+      "artifacts/runs/20261225T060817910-local-regression/ui.xml"
+    ],
+    "counts": {
+      "total": 25,
+      "passed": 25,
+      "skipped": 0,
+      "failed": 0,
+      "error": 0
+    },
+    "skipped": [],
+    "evidence": [
+      {
+        "kind": "server_log",
+        "path": "artifacts/runs/20261225T060817910-local-regression/server.log"
+      }
+    ]
+  },
+  "changes": {
+    "new_failures": [
+      "qa_tests.test_api::test_unknown_item_returns_not_found"
+    ],
+    "persistent_failures": [],
+    "recovered": [],
+    "added": [],
+    "removed": []
+  },
+  "warnings": []
+}

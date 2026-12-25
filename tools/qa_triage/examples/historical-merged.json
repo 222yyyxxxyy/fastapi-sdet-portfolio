@@ -1,0 +1,93 @@
+{
+  "current": {
+    "reports": [
+      "artifacts/regression.xml"
+    ],
+    "counts": {
+      "total": 12,
+      "passed": 12,
+      "skipped": 0,
+      "failed": 0,
+      "error": 0
+    },
+    "skipped": [],
+    "evidence": [],
+    "cases": [
+      {
+        "id": "qa_tests.test_api::test_anonymous_user_cannot_list_items",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_invalid_item_title_is_rejected[payload0]",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_invalid_item_title_is_rejected[payload1]",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_invalid_item_title_is_rejected[payload2]",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_item_lifecycle_is_persisted_in_postgresql",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_items_are_isolated_between_accounts",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_login_token_identifies_registered_account",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_unknown_item_returns_not_found",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_api::test_wrong_password_is_rejected",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_ui::test_bad_password_displays_error_and_keeps_login_page[chromium]",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_ui::test_item_added_through_ui_survives_reload[chromium]",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      },
+      {
+        "id": "qa_tests.test_ui::test_logged_out_user_is_redirected_to_login[chromium]",
+        "status": "passed",
+        "report": "artifacts/regression.xml",
+        "evidence": []
+      }
+    ]
+  },
+  "baseline": null,
+  "changes": null,
+  "warnings": []
+}

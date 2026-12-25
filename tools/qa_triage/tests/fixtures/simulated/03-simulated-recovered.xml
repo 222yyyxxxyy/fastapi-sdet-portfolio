@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="模拟回归">
+  <!-- 模拟数据，沿用 20261225T060817910-local-regression 的 25 条用例和分组，未运行服务。 -->
+  <testsuite name="api" errors="0" failures="0" skipped="0" tests="20">
+    <testcase classname="qa_tests.test_api" name="test_login_token_identifies_registered_account" />
+    <testcase classname="qa_tests.test_api" name="test_wrong_password_is_rejected" />
+    <testcase classname="qa_tests.test_api" name="test_anonymous_user_cannot_list_items" />
+    <testcase classname="qa_tests.test_api" name="test_item_lifecycle_is_persisted_in_postgresql" />
+    <testcase classname="qa_tests.test_api" name="test_invalid_item_title_is_rejected[missing]" />
+    <testcase classname="qa_tests.test_api" name="test_invalid_item_title_is_rejected[empty]" />
+    <testcase classname="qa_tests.test_api" name="test_item_field_length_boundary[max-title-create]" />
+    <testcase classname="qa_tests.test_api" name="test_item_field_length_boundary[max-title-update]" />
+    <testcase classname="qa_tests.test_api" name="test_item_field_length_boundary[max-description-create]" />
+    <testcase classname="qa_tests.test_api" name="test_item_field_length_boundary[max-description-update]" />
+    <testcase classname="qa_tests.test_api" name="test_item_field_length_boundary[over-max-title-create]" />
+    <testcase classname="qa_tests.test_api" name="test_item_field_length_boundary[over-max-title-update]" />
+    <testcase classname="qa_tests.test_api" name="test_item_field_length_boundary[over-max-description-create]" />
+    <testcase classname="qa_tests.test_api" name="test_item_field_length_boundary[over-max-description-update]" />
+    <testcase classname="qa_tests.test_api" name="test_item_pagination_uses_owner_total_and_offset[first-page]" />
+    <testcase classname="qa_tests.test_api" name="test_item_pagination_uses_owner_total_and_offset[offset-page]" />
+    <testcase classname="qa_tests.test_api" name="test_item_pagination_uses_owner_total_and_offset[partial-last-page]" />
+    <testcase classname="qa_tests.test_api" name="test_item_pagination_uses_owner_total_and_offset[out-of-range]" />
+    <testcase classname="qa_tests.test_api" name="test_items_are_isolated_between_accounts" />
+    <testcase classname="qa_tests.test_api" name="test_unknown_item_returns_not_found" />
+  </testsuite>
+  <testsuite name="ui" errors="0" failures="0" skipped="0" tests="5">
+    <testcase classname="qa_tests.test_ui" name="test_bad_password_displays_error_and_keeps_login_page[chromium]" />
+    <testcase classname="qa_tests.test_ui" name="test_item_added_through_ui_survives_reload[chromium]" />
+    <testcase classname="qa_tests.test_ui" name="test_item_edited_through_ui_survives_reload[chromium]" />
+    <testcase classname="qa_tests.test_ui" name="test_item_deleted_through_ui_stays_deleted_after_reload[chromium]" />
+    <testcase classname="qa_tests.test_ui" name="test_logged_out_user_is_redirected_to_login[chromium]" />
+  </testsuite>
+</testsuites>
