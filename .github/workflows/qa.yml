@@ -1,0 +1,89 @@
+name: FastAPI regression
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash -el {0}
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: fastapi_qa
+          POSTGRES_PASSWORD: qa-local-database
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fastapi_qa"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@v4
+        with:
+          miniforge-version: latest
+          activate-environment: fastapi-qa314
+          environment-file: environment.yml
+          channel-priority: strict
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install backend and QA dependencies
+        run: python -m pip install ./backend -r requirements-qa.txt
+
+      - name: Build React frontend
+        env:
+          VITE_API_URL: /
+        run: |
+          bun install --frozen-lockfile --registry https://registry.npmjs.org
+          bun run --filter frontend build
+
+      - name: Install Chromium and browser dependencies
+        run: python -m playwright install --with-deps chromium
+
+      - name: Migrate database and start application
+        id: start
+        run: |
+          mkdir -p artifacts
+          cp .env.example .env
+          cd backend
+          python -m alembic upgrade head
+          python -m app.initial_data
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8031 > ../artifacts/server.log 2>&1 &
+          curl --fail --silent --show-error --max-time 3 --retry 20 --retry-delay 1 --retry-connrefused \
+            http://127.0.0.1:8031/api/v1/utils/health-check/
+          curl --fail --silent --show-error --max-time 3 -H 'Accept: text/html' \
+            http://127.0.0.1:8031/login > /dev/null
+
+      - name: Run API and database regression
+        run: python -m pytest -m api --junitxml=artifacts/api.xml
+
+      - name: Run browser smoke tests
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: |
+          python -m pytest -m ui --junitxml=artifacts/ui.xml \
+            --output=artifacts/playwright --tracing=retain-on-failure --screenshot=only-on-failure
+
+      - name: Upload regression diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: qa-diagnostics
+          path: artifacts/
+          if-no-files-found: ignore

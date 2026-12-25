@@ -1,0 +1,13 @@
+/.env
+!.env.example
+.qa-runtime/
+artifacts/
+test-results/
+playwright-report/
+node_modules/
+backend/app/frontend/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+/.vscode/settings.json
