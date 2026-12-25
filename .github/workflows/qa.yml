@@ -108,7 +108,7 @@ jobs:
           python -m pytest -m api --junitxml="$QA_RAW/api.xml" > "$QA_RAW/api.log" 2>&1 || code=$?
           printf '%s\n' "$code" > "$QA_RAW/api.exit"
           echo "API pytest exit code: $code"
-          exit "$code"
+          (exit "$code")
 
       - name: Run Chromium browser regression
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
@@ -121,7 +121,7 @@ jobs:
             > "$QA_RAW/ui.log" 2>&1 || code=$?
           printf '%s\n' "$code" > "$QA_RAW/ui.exit"
           echo "UI pytest exit code: $code"
-          exit "$code"
+          (exit "$code")
 
       - name: Check database residue
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
@@ -166,7 +166,7 @@ jobs:
           else
             echo '回归诊断未生成，请检查 qa-triage 安装及诊断步骤。' >> "$GITHUB_STEP_SUMMARY"
           fi
-          exit "$code"
+          (exit "$code")
 
       - name: Upload regression diagnostics
         if: always()
