@@ -1,7 +1,9 @@
 ﻿param(
     [Parameter(Mandatory, Position = 0)]
     [ValidateSet('start', 'stop', 'status', 'regression', 'perf', 'triage')]
-    [string]$Action
+    [string]$Action,
+
+    [switch]$Drill
 )
 
 $ErrorActionPreference = 'Stop'
@@ -166,6 +168,8 @@ function Invoke-Regression {
     Assert-LocalDatabase
     $env:QA_BASE_URL = $baseUrl
     Remove-Item Env:QA_DATABASE_URL -ErrorAction SilentlyContinue
+    $env:QA_RUN_TOKEN = [guid]::NewGuid().ToString('N')
+    $env:QA_ENABLE_DRILL = if ($Drill) { '1' } else { '0' }
 
     $commit = & git rev-parse HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Could not determine the Git commit.' }
@@ -174,14 +178,18 @@ function Invoke-Regression {
     $pythonVersion = & $python --version
     if ($LASTEXITCODE -ne 0) { throw 'Could not determine the Python version.' }
     $started = [DateTime]::UtcNow
-    $runId = $started.ToString("yyyyMMdd'T'HHmmssfff", [Globalization.CultureInfo]::InvariantCulture) + '-local-regression'
+    $suite = if ($Drill) { 'drill' } else { 'regression' }
+    $uiMarker = if ($Drill) { 'drill' } else { 'ui' }
+    $runId = $started.ToString("yyyyMMdd'T'HHmmssfff", [Globalization.CultureInfo]::InvariantCulture) + "-local-$suite"
     $runDir = "artifacts/runs/$runId"
     $null = New-Item -ItemType Directory -Path 'artifacts/runs' -Force
     $null = New-Item -ItemType Directory -Path $runDir
     $runPath = Join-Path $root $runDir
     $commands = @(
-        @{ suite = 'api'; arguments = @('-m', 'pytest', '-m', 'api', "--junitxml=$runDir/api.xml") }
-        @{ suite = 'ui'; arguments = @('-m', 'pytest', '-m', 'ui', '--browser', 'chromium', "--junitxml=$runDir/ui.xml",
+        if (!$Drill) {
+            @{ suite = 'api'; arguments = @('-m', 'pytest', '-m', 'api', "--junitxml=$runDir/api.xml") }
+        }
+        @{ suite = 'ui'; arguments = @('-m', 'pytest', '-m', $uiMarker, '--browser', 'chromium', "--junitxml=$runDir/ui.xml",
             "--output=$runDir/playwright", '--tracing=retain-on-failure', '--screenshot=only-on-failure') }
     )
     $meta = [ordered]@{
@@ -189,13 +197,15 @@ function Invoke-Regression {
         git_commit = $commit
         working_tree_dirty = [bool]$changes
         environment = 'local'
-        suite = 'regression'
+        suite = $suite
         conda_environment = $environment
         python_version = $pythonVersion
         base_url = $baseUrl
+        environment_variables = @{ QA_RUN_TOKEN = $env:QA_RUN_TOKEN; QA_ENABLE_DRILL = $env:QA_ENABLE_DRILL }
         started_at = $started.ToString('o')
         finished_at = $null
         commands = @()
+        residue_check = $null
         exit_code = 0
         complete = $false
     }
@@ -217,18 +227,36 @@ function Invoke-Regression {
         }
         if ($meta.exit_code -eq 0) { $meta.exit_code = $testExit }
     }
-    $meta.finished_at = [DateTime]::UtcNow.ToString('o')
     $meta.complete = @(foreach ($result in $meta.commands) {
         if ($result.exit_code -in 0, 1 -and (Test-Path -LiteralPath (Join-Path $runPath "$($result.suite).xml"))) {
             $result
         }
     }).Count -eq $commands.Count
     if (!$meta.complete -and $meta.exit_code -eq 0) {
-        [Console]::Error.WriteLine('Regression did not produce both JUnit reports.')
+        [Console]::Error.WriteLine('The run did not produce all required JUnit reports.')
         $meta.exit_code = 1
     }
 
-    # Attempt both diagnostic writes even when one fails.
+    # Check the database after pytest has run its fixture finalizers, including on failures.
+    $residueArguments = @('-m', 'qa_tests.residue', "$runDir/residue.json")
+    $residueCommand = "python $($residueArguments -join ' ')"
+    Write-Host $residueCommand
+    $residueExit = 1
+    try {
+        & $python @residueArguments | Out-Host
+        $residueExit = $LASTEXITCODE
+    } catch {
+        [Console]::Error.WriteLine($_.Exception.Message)
+    }
+    $meta.residue_check = @{ command = $residueCommand; exit_code = $residueExit }
+    if ($meta.exit_code -eq 0) { $meta.exit_code = $residueExit }
+    if (!(Test-Path -LiteralPath (Join-Path $runPath 'residue.json'))) {
+        [Console]::Error.WriteLine('The run did not produce residue.json.')
+        $meta.complete = $false
+        if ($meta.exit_code -eq 0) { $meta.exit_code = 1 }
+    }
+
+    # Preserve the application log even when tests or the residue check fail.
     try {
         $null = New-Item -ItemType Directory -Path (Join-Path $runPath 'playwright') -Force
         $log = foreach ($stream in $appStdout, $appStderr) {
@@ -241,6 +269,7 @@ function Invoke-Regression {
         if ($meta.exit_code -eq 0) { $meta.exit_code = 1 }
         $meta.complete = $false
     }
+    $meta.finished_at = [DateTime]::UtcNow.ToString('o')
     try {
         [IO.File]::WriteAllText((Join-Path $runPath 'meta.json'), ($meta | ConvertTo-Json -Depth 5))
     } catch {
@@ -248,6 +277,11 @@ function Invoke-Regression {
         if ($meta.exit_code -eq 0) { $meta.exit_code = 1 }
     }
     return $meta.exit_code
+}
+
+if ($Drill -and $Action -ne 'regression') {
+    [Console]::Error.WriteLine('-Drill is only supported with regression.')
+    exit 1
 }
 
 if ($Action -in 'perf', 'triage') {

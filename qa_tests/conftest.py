@@ -5,6 +5,12 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from playwright.sync_api import Page, expect
+
+from qa_tests.database import connect_database
+from qa_tests.residue import email_prefix
+
+collect_ignore = [] if os.environ.get("QA_ENABLE_DRILL") == "1" else ["test_drill.py"]
 
 
 @pytest.fixture(scope="session")
@@ -21,6 +27,17 @@ def api(base_url: str) -> Iterator[httpx.Client]:
         yield client
 
 
+@pytest.fixture
+def database():
+    with connect_database() as connection:
+        yield connection
+
+
+@pytest.fixture(scope="session")
+def qa_email_prefix() -> str:
+    return email_prefix(os.environ.get("QA_RUN_TOKEN") or uuid4().hex)
+
+
 @dataclass(frozen=True)
 class TestAccount:
     id: str
@@ -34,36 +51,70 @@ class TestAccount:
 
 
 @pytest.fixture
-def account_factory(api: httpx.Client) -> Iterator[Callable[[], TestAccount]]:
-    accounts: list[TestAccount] = []
+def account_factory(
+    api: httpx.Client, qa_email_prefix: str
+) -> Iterator[Callable[[], TestAccount]]:
+    emails: list[str] = []
 
     def create() -> TestAccount:
-        email = f"qa-{uuid4().hex}@example.com"
+        email = f"{qa_email_prefix}{uuid4().hex[:24]}@example.com"
         password = f"Qa-{uuid4().hex}"
+        emails.append(email)
         registration = api.post(
-            "users/signup", json={"email": email, "password": password, "full_name": "QA User"}
+            "users/signup",
+            json={"email": email, "password": password, "full_name": "QA User"},
         )
         registration.raise_for_status()
         login = api.post(
             "login/access-token", data={"username": email, "password": password}
         )
         login.raise_for_status()
-        account = TestAccount(
+        return TestAccount(
             registration.json()["id"], email, password, login.json()["access_token"]
         )
-        accounts.append(account)
-        return account
 
-    yield create
-
-    errors = []
-    for account in reversed(accounts):
-        response = api.delete("users/me", headers=account.headers)
-        if response.status_code != 200:
-            errors.append(f"{account.id}: HTTP {response.status_code}")
-    assert not errors, f"Test account cleanup failed: {errors}"
+    # Track the generated email before signup in case the request commits but the client fails.
+    # The owner foreign key cascades account deletion to its items.
+    with connect_database(read_only=False) as cleanup_database:
+        try:
+            yield create
+        finally:
+            if emails:
+                cleanup_database.execute(
+                    'DELETE FROM "user" WHERE email = ANY(%s)', (emails,)
+                )
 
 
 @pytest.fixture
 def account(account_factory: Callable[[], TestAccount]) -> TestAccount:
     return account_factory()
+
+
+@pytest.fixture
+def create_item(api: httpx.Client):
+    def create(account: TestAccount, **fields):
+        response = api.post("items/", headers=account.headers, json=fields)
+        assert response.status_code == 200
+        return response.json()
+
+    return create
+
+
+@pytest.fixture
+def submit_login(page: Page) -> Callable[[str, str], None]:
+    def submit(email: str, password: str) -> None:
+        page.goto("/login")
+        page.get_by_test_id("email-input").fill(email)
+        page.get_by_test_id("password-input").fill(password)
+        page.get_by_role("button", name="Log In", exact=True).click()
+
+    return submit
+
+
+@pytest.fixture
+def items_page(page: Page, account: TestAccount, submit_login) -> Page:
+    submit_login(account.email, account.password)
+    expect(page.get_by_text("Welcome back, nice to see you again!")).to_be_visible()
+    page.goto("/items")
+    expect(page.get_by_role("heading", name="Items", exact=True)).to_be_visible()
+    return page
