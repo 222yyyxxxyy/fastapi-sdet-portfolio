@@ -11,9 +11,11 @@ $qaRun = Get-ChildItem artifacts/runs -Directory -Filter '*-local-regression' |
     Sort-Object Name -Descending | Select-Object -First 1
 Get-ChildItem $qaRun.FullName
 Get-Content -LiteralPath (Join-Path $qaRun.FullName 'residue.json')
+$allure = Join-Path $env:LOCALAPPDATA 'FastapiQa/tools/allure-2.34.1/bin/allure.bat'
+& $allure open (Join-Path $qaRun.FullName 'allure-report')
 ```
 
-先展示 PostgreSQL `55432` 和应用 `8031` 的运行状态。pytest 依次输出 API 20 条通过和 Chromium 5 条通过。打开本轮目录指给观众看 `api.xml`、`ui.xml` 和 `server.log`，最后展示 `remaining_users` 与 `remaining_items` 均为 0。用 [覆盖矩阵](../qa_tests/COVERAGE.md) 说明浏览器刷新后如何核对 API 和数据库中的同一条目。
+展示 API 20 条和 Chromium 5 条通过，以及 `remaining_users` 与 `remaining_items` 均为 0。切到 Allure 的 Behaviors 看功能标签，连续两轮后可展示 History Trend。用 [覆盖矩阵](../qa_tests/COVERAGE.md) 说明浏览器刷新后如何核对 API 和数据库中的同一条目。
 
 ## 02:00–04:00 · 分页延迟与执行计划
 
@@ -37,7 +39,9 @@ $drill = Get-ChildItem artifacts/runs -Directory -Filter '*-local-drill' |
     Sort-Object Name -Descending | Select-Object -First 1
 $drillExit
 Get-Content -LiteralPath (Join-Path $drill.FullName 'triage.md') -Encoding UTF8
-Get-ChildItem (Join-Path $drill.FullName 'playwright') -Recurse -File
+& $allure open (Join-Path $drill.FullName 'allure-report')
 ```
 
-预期看到演练退出 1，诊断退出 0。摘要列出一条断言失败和同轮应用日志、截图与 trace。具备可比历史演练时还会显示状态变化。在 VS Code 打开失败截图即可快速展示画面；要复盘完整步骤，用 `conda run -n fastapi-qa314 python -m playwright show-trace <本轮 trace.zip>`。
+演练预期退出 1，诊断退出 0。在 Allure 的 Categories 打开「断言失败」，点击用例查看 Chromium 截图。完整 trace 可以在本机用 `conda run -n fastapi-qa314 python -m playwright show-trace <本轮 trace.zip>` 复盘。
+
+展示 [验收记录](ACCEPTANCE.md) 中的 CI 本地复跑。Allure 提供报告、分类、附件和历史趋势。`qa_ci_artifacts.py` 提供上传前脱敏，`qa-triage` 提供 Step Summary 增量摘要和新增失败门禁。带 Allure 的工作流待推送后验证。

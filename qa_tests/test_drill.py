@@ -1,9 +1,12 @@
+import allure
 import pytest
 from playwright.sync_api import Page, expect
 
 pytestmark = [pytest.mark.ui, pytest.mark.drill]
 
 
+@allure.feature("故障演练")
+@allure.story("浏览器断言与证据")
 def test_drill_captures_missing_item_in_browser(items_page: Page, account, create_item):
     title = "QA drill item"
     create_item(account, title=title)

@@ -1,6 +1,20 @@
 # 验收与证据
 
-表中的 `artifacts/` 链接指向本机生成的文件。首次克隆后执行 [复现命令](../README.md#一键入口) 可重建本地归档。性能结果和 CLI 演练样例随仓库保存。
+表中的 `artifacts/` 链接指向本机生成的文件。克隆后执行复现命令可生成当前机器上的新归档。性能结果和 CLI 演练样例随仓库保存。 [复现命令](../README.md#一键入口)
+
+## 阶段 8a Allure 与增量门禁
+
+Allure 2.34.1 负责报告展示、失败分类、截图附件和历史趋势。`qa_ci_artifacts.py` 负责上传前脱敏，`qa-triage` 在 GitHub Step Summary 展示与同分支成功基线的增量变化，并对新增失败设门禁。以下结果均来自本地，带 Allure 的 GitHub Actions 待推送后验证。
+
+| 验收项 | 实测结果 | 证据 |
+| --- | --- | --- |
+| 第一轮 `regression` | 退出 0，API 20/20（5.07 秒），Chromium 5/5（9.73 秒），账号和条目残留均为 0 | [执行日志](../artifacts/stage8a/regression-1.log)、[残留](../artifacts/runs/20261225T095341991-local-regression/residue.json) |
+| 第二轮 `regression` | 退出 0，API 20/20（5.82 秒），Chromium 5/5（10.64 秒），账号和条目残留均为 0，Allure 趋势包含两轮各 25 条通过 | [执行日志](../artifacts/stage8a/regression-2.log)、[趋势 JSON](../artifacts/runs/20261225T095406634-local-regression/allure-report/widgets/history-trend.json)、[残留](../artifacts/runs/20261225T095406634-local-regression/residue.json) |
+| `regression -Drill` | Chromium 1 条预期失败（3.30 秒），退出 1，账号和条目残留均为 0，Allure 命中「断言失败」，真实 PNG 26,824 字节 | [演练日志](../artifacts/stage8a/drill-final.log)、[分类 JSON](../artifacts/runs/20261225T095755488-local-drill/allure-report/widgets/categories.json)、[残留](../artifacts/runs/20261225T095755488-local-drill/residue.json)、[报告附件目录](../artifacts/runs/20261225T095755488-local-drill/allure-report/data/attachments/) |
+| 本地 `triage` 与单测 | 默认入口和指定回归轮次均成功，36 条 CLI 单测通过（0.29 秒） | [入口日志](../artifacts/stage8a/triage.log)、[单测日志](../artifacts/stage8a/triage-unit.log) |
+| CI 本地等价复跑 | 用正常轮次生成基线。用相同 25 条用例的报告模拟 1 条新增失败，门禁退出 1，报告仍生成，趋势保留两轮，PNG、文本、ZIP 附件各 1 个 | [增量摘要](../artifacts/stage8a/replay-verified/failure-diagnostics/triage.md)、[脱敏截图](../artifacts/stage8a/replay-verified/failure-diagnostics/playwright/failure-01/layout.png)、[CI 趋势](../artifacts/stage8a/replay-verified/failure-allure-report/widgets/history-trend.json) |
+| 上传前脱敏 | 从原始 Chromium trace 确认实际 JWT，加入 5 个本机配置凭据值和探针。扫描脱敏 `allure-results`、HTML 报告、诊断与基线文件名、内容和解压后的 ZIP 成员，敏感命中为 0 | [本地验证脚本](../artifacts/stage8a/verify_ci.py)、[脱敏日志](../artifacts/stage8a/verify-ci.log) |
+| 工作流和服务 | actionlint 1.7.12 与 ShellCheck 0.11.0 检查 0 错误。停止服务后，端口 8031 和 55432 均无监听 | [静态检查日志](../artifacts/stage8a/workflow-check.log)、[停止与端口检查](../artifacts/stage8a/services.log) |
 
 ## 自动化回归
 
@@ -34,6 +48,8 @@
 | 使用 `actions: read` 跨运行下载 `qa-baseline-junit` 并进行基线对比 | 待验证 | Run #2 是首个成功运行，已上传基线产物。跨运行下载与基线对比待后续运行记录核验（如 Run #3）。[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117) |
 
 ## GitHub Actions 云端实测
+
+以下是 Allure 接入前的历史运行。
 
 以下两轮均在公开仓库的 `main` 分支执行。[GitHub 仓库](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio)
 

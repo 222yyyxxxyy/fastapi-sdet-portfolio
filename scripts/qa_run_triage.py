@@ -37,9 +37,12 @@ def read_config(run: Path) -> tuple | None:
                 expected += " --browser chromium"
             expected += f" --junitxml={report.as_posix()}"
             if name == "ui":
+                screenshot = ("off" if meta["environment_variables"].get("QA_MASK_SCREENSHOTS") == 1
+                              else "only-on-failure")
                 expected += (f" --output={(run / 'playwright').as_posix()}"
-                             " --tracing=retain-on-failure --screenshot=only-on-failure")
-            if command["command"] != expected or command["exit_code"] not in (0, 1):
+                             f" --tracing=retain-on-failure --screenshot={screenshot}")
+            allure_option = f" --alluredir={(run / 'allure-results').as_posix()}"
+            if command["command"] not in (expected, expected + allure_option) or command["exit_code"] not in (0, 1):
                 return None
             cases = load_run([report]).cases.keys()
             if not cases:

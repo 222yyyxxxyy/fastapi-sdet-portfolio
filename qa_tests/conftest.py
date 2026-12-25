@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
+import allure
 import httpx
 import pytest
 from playwright.sync_api import Error, Page, expect
@@ -30,16 +31,17 @@ iframe, object, embed { visibility: hidden !important; }
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_makereport(item):
     report = yield
-    if (os.environ.get("QA_MASK_SCREENSHOTS") == "1" and report.failed
-            and report.when in {"setup", "call"}):
+    if report.failed and report.when in {"setup", "call"} and item.get_closest_marker("ui"):
         page = item.funcargs.get("page")
         output = item.funcargs.get("output_path")
         if page is not None and output is not None and not page.is_closed():
-            path = Path(output) / "layout.png"
+            masked = os.environ.get("QA_MASK_SCREENSHOTS") == "1"
+            path = Path(output) / ("layout.png" if masked else "allure-failure.png")
             try:
-                page.screenshot(path=path, style=SCREENSHOT_STYLE,
+                page.screenshot(path=path, style=SCREENSHOT_STYLE if masked else None,
                                 animations="disabled", timeout=5000)
-            except Error:
+                allure.attach.file(str(path), name=path.name, attachment_type=allure.attachment_type.PNG)
+            except (Error, OSError):
                 pass
     return report
 

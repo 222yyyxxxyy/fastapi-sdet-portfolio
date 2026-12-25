@@ -1,10 +1,13 @@
 from uuid import UUID, uuid4
 
+import allure
 import pytest
 
 pytestmark = pytest.mark.api
 
 
+@allure.feature("API 与数据库回归")
+@allure.story("认证与权限")
 def test_login_token_identifies_registered_account(api, account):
     response = api.post("login/test-token", headers=account.headers)
     assert response.status_code == 200
@@ -14,6 +17,8 @@ def test_login_token_identifies_registered_account(api, account):
     assert identity["is_superuser"] is False
 
 
+@allure.feature("API 与数据库回归")
+@allure.story("认证与权限")
 def test_wrong_password_is_rejected(api, account):
     response = api.post(
         "login/access-token",
@@ -23,12 +28,16 @@ def test_wrong_password_is_rejected(api, account):
     assert response.json() == {"detail": "Incorrect email or password"}
 
 
+@allure.feature("API 与数据库回归")
+@allure.story("认证与权限")
 def test_anonymous_user_cannot_list_items(api):
     response = api.get("items/")
     assert response.status_code == 401
     assert response.headers["www-authenticate"].lower() == "bearer"
 
 
+@allure.feature("API 与数据库回归")
+@allure.story("条目持久化")
 def test_item_lifecycle_is_persisted_in_postgresql(api, account, database):
     created = api.post(
         "items/",
@@ -65,6 +74,8 @@ def test_item_lifecycle_is_persisted_in_postgresql(api, account, database):
 
 
 @pytest.mark.parametrize("payload", [{}, {"title": ""}], ids=["missing", "empty"])
+@allure.feature("API 与数据库回归")
+@allure.story("输入校验")
 def test_invalid_item_title_is_rejected(api, account, payload):
     response = api.post("items/", headers=account.headers, json=payload)
     assert response.status_code == 422
@@ -77,6 +88,8 @@ def test_invalid_item_title_is_rejected(api, account, payload):
 @pytest.mark.parametrize("method", ["POST", "PUT"], ids=["create", "update"])
 @pytest.mark.parametrize("field", ["title", "description"])
 @pytest.mark.parametrize("length", [255, 256], ids=["max", "over-max"])
+@allure.feature("API 与数据库回归")
+@allure.story("输入校验")
 def test_item_field_length_boundary(
     api, account, create_item, database, method, field, length
 ):
@@ -117,6 +130,8 @@ def test_item_field_length_boundary(
     [(0, 2, 2), (1, 2, 2), (2, 2, 1), (4, 2, 0)],
     ids=["first-page", "offset-page", "partial-last-page", "out-of-range"],
 )
+@allure.feature("API 与数据库回归")
+@allure.story("分页与数据隔离")
 def test_item_pagination_uses_owner_total_and_offset(
     api, account_factory, create_item, database, skip, limit, expected_size
 ):
@@ -145,6 +160,8 @@ def test_item_pagination_uses_owner_total_and_offset(
     assert all(item["owner_id"] == owner.id for item in page["data"])
 
 
+@allure.feature("API 与数据库回归")
+@allure.story("分页与数据隔离")
 def test_items_are_isolated_between_accounts(api, account_factory):
     owner = account_factory()
     other = account_factory()
@@ -169,6 +186,8 @@ def test_items_are_isolated_between_accounts(api, account_factory):
     assert owned.json()["title"] == "Private item"
 
 
+@allure.feature("API 与数据库回归")
+@allure.story("条目持久化")
 def test_unknown_item_returns_not_found(api, account):
     response = api.get(f"items/{uuid4()}", headers=account.headers)
     assert response.status_code == 404

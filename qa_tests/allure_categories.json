@@ -1,0 +1,17 @@
+[
+  {
+    "name": "超时",
+    "matchedStatuses": ["failed", "broken"],
+    "messageRegex": "(?is)^\\s*(?:超时|(?:[\\w.]*Timeout(?:Error|Exception)?\\b)|(?:操作|请求)[^\\r\\n]*超时).*$"
+  },
+  {
+    "name": "断言失败",
+    "matchedStatuses": ["failed", "broken"],
+    "messageRegex": "(?is)^\\s*(?:断言失败|AssertionError\\b|故障演练预期失败|assert\\b).*"
+  },
+  {
+    "name": "环境 / 基础设施异常",
+    "matchedStatuses": ["broken", "failed"],
+    "messageRegex": "(?is)^(?!\\s*(?:超时|[\\w.]*Timeout(?:Error|Exception)?\\b|(?:操作|请求)[^\\r\\n]*超时|断言失败|AssertionError\\b|故障演练预期失败|assert\\b)).*$"
+  }
+]

@@ -19,6 +19,7 @@ jobs:
       QA_PUBLISH: artifacts/ci-diagnostics
       QA_HISTORY: artifacts/ci-history
       QA_BASELINE: artifacts/ci-baseline
+      QA_ALLURE_REPORT: artifacts/ci-allure-report
     defaults:
       run:
         shell: bash -leo pipefail {0}
@@ -56,6 +57,19 @@ jobs:
       - name: Run qa-triage unit tests
         run: conda run --no-capture-output -n qa-triage python -m pytest tools/qa_triage/tests
 
+      - name: Install Allure 2.34.1
+        id: allure
+        run: |
+          archive="$RUNNER_TEMP/allure-commandline-2.34.1.zip"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://repo.maven.apache.org/maven2/io/qameta/allure/allure-commandline/2.34.1/allure-commandline-2.34.1.zip \
+            --output "$archive"
+          printf '%s  %s\n' 6eb2e037604744d4ba1f9cad3676cf286974aca48f7839d9b2f7688e1efd79f2 "$archive" |
+            sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/allure-2.34.1/bin/allure" --version
+          printf '%s\n' "$RUNNER_TEMP/allure-2.34.1/bin" >> "$GITHUB_PATH"
+
       - uses: oven-sh/setup-bun@v2
         if: ${{ !cancelled() && steps.triage_env.outcome == 'success' }}
         with:
@@ -84,14 +98,16 @@ jobs:
         id: start
         if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
         run: |
-          mkdir -p "$QA_RAW"
+          mkdir -p "$QA_RAW/allure-results"
+          printf 'Python=%s\nOS=Linux\nBaseURL=http://127.0.0.1:8031\nSuite=regression\n' \
+            "$(python -c 'import platform; print(platform.python_version())')" > "$QA_RAW/allure-results/environment.properties"
           QA_RUN_TOKEN="$(python -c 'import uuid; print(uuid.uuid4().hex)')"
           printf 'QA_RUN_TOKEN=%s\n' "$QA_RUN_TOKEN" >> "$GITHUB_ENV"
           grep -Ev '^(SECRET_KEY|FIRST_SUPERUSER_PASSWORD)=' .env.example > .env
           printf 'SECRET_KEY=%s\nFIRST_SUPERUSER_PASSWORD=%s\n' \
             "$(openssl rand -hex 32)" "$(openssl rand -hex 16)" >> .env
           (
-            cd backend
+            cd backend || exit 1
             python -m alembic upgrade head
             python -m app.initial_data
             python -m uvicorn app.main:app --host 127.0.0.1 --port 8031 &
@@ -105,7 +121,8 @@ jobs:
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: |
           code=0
-          python -m pytest -m api --junitxml="$QA_RAW/api.xml" > "$QA_RAW/api.log" 2>&1 || code=$?
+          python -m pytest -m api --junitxml="$QA_RAW/api.xml" --alluredir="$QA_RAW/allure-results" \
+            > "$QA_RAW/api.log" 2>&1 || code=$?
           printf '%s\n' "$code" > "$QA_RAW/api.exit"
           echo "API pytest exit code: $code"
           (exit "$code")
@@ -116,7 +133,7 @@ jobs:
           QA_MASK_SCREENSHOTS: '1'
         run: |
           code=0
-          python -m pytest -m ui --browser chromium --junitxml="$QA_RAW/ui.xml" \
+          python -m pytest -m ui --browser chromium --junitxml="$QA_RAW/ui.xml" --alluredir="$QA_RAW/allure-results" \
             --output="$QA_RAW/playwright" --tracing=retain-on-failure --screenshot=off \
             > "$QA_RAW/ui.log" 2>&1 || code=$?
           printf '%s\n' "$code" > "$QA_RAW/ui.exit"
@@ -146,10 +163,10 @@ jobs:
             echo "::warning::Could not query baseline history"
           elif [[ -n "$baseline_id" ]]; then
             if gh run download "$baseline_id" --repo "$GITHUB_REPOSITORY" \
-              --name qa-baseline-junit --dir "$QA_HISTORY"; then
+              --name qa-baseline --dir "$QA_HISTORY"; then
               echo "Baseline candidate run: $baseline_id"
             else
-              echo "::warning::No downloadable baseline JUnit for run $baseline_id"
+              echo "::warning::No downloadable QA baseline for run $baseline_id"
             fi
           else
             echo "No previous successful run for this branch"
@@ -167,6 +184,25 @@ jobs:
             echo '回归诊断未生成，请检查 qa-triage 安装及诊断步骤。' >> "$GITHUB_STEP_SUMMARY"
           fi
           (exit "$code")
+
+      - name: Generate Allure HTML from redacted results
+        if: always()
+        env:
+          ALLURE_INSTALLED: ${{ steps.allure.outcome }}
+        run: |
+          if [[ "$ALLURE_INSTALLED" == success && -d "$QA_PUBLISH/allure-results" ]]; then
+            allure generate "$QA_PUBLISH/allure-results" --output "$QA_ALLURE_REPORT"
+          else
+            echo 'Allure 报告未生成，请检查 CLI 安装及脱敏步骤。' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload redacted Allure report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: allure-report
+          path: ${{ env.QA_ALLURE_REPORT }}/
+          if-no-files-found: ignore
 
       - name: Upload regression diagnostics
         if: always()
@@ -186,11 +222,11 @@ jobs:
       - name: Collect successful regression baseline
         run: |
           conda run --no-capture-output -n qa-triage python scripts/qa_ci_artifacts.py \
-            baseline "$QA_PUBLISH" "$QA_BASELINE"
+            baseline "$QA_PUBLISH" "$QA_ALLURE_REPORT" "$QA_BASELINE"
 
-      - name: Upload baseline JUnit
+      - name: Upload baseline JUnit and Allure history
         uses: actions/upload-artifact@v6
         with:
-          name: qa-baseline-junit
+          name: qa-baseline
           path: ${{ env.QA_BASELINE }}/
           if-no-files-found: error

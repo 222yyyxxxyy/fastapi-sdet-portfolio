@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from .analysis import analyze
-from .markdown import make_markdown
+from .markdown import make_markdown, make_summary
 from .reports import ReportError
 
 
@@ -33,7 +33,7 @@ def verify_destinations(result: dict, destinations: list[str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="qa-triage",
-        description="汇总 JUnit 报告，识别失败变化并查找同轮证据。",
+        description="比较 JUnit，输出 CI 失败变化摘要与门禁。",
         allow_abbrev=False,
     )
     parser.add_argument(
@@ -45,6 +45,7 @@ def main(argv: list[str] | None = None) -> int:
         help="可选的上次报告，接受一个或多个 XML 文件或目录。",
     )
     parser.add_argument("--markdown", metavar="路径", help="Markdown 输出，默认写入标准输出。")
+    parser.add_argument("--summary", action="store_true", help="输出面向 CI Step Summary 的精简 Markdown。")
     parser.add_argument("--json", metavar="路径", help="JSON 输出，使用 - 可写入标准输出。")
     parser.add_argument(
         "--fail-on-new-failure", action="store_true",
@@ -61,7 +62,8 @@ def main(argv: list[str] | None = None) -> int:
         result = analyze(args.current, args.baseline)
         verify_destinations(result, [value for value in (markdown, args.json) if value is not None])
         if markdown is not None:
-            write_output(markdown, make_markdown(result))
+            render = make_summary if args.summary else make_markdown
+            write_output(markdown, render(result))
         if args.json is not None:
             write_output(args.json, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     except (OSError, ReportError, UnicodeError) as exc:

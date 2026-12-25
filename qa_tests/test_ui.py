@@ -1,6 +1,7 @@
 import re
 from uuid import UUID
 
+import allure
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
@@ -38,6 +39,8 @@ def expect_persisted_item(page, api, database, account, item_id, title, descript
     ).fetchone() == (title, description, UUID(account.id))
 
 
+@allure.feature("浏览器回归")
+@allure.story("登录与会话")
 def test_bad_password_displays_error_and_keeps_login_page(
     page: Page, account, submit_login
 ):
@@ -46,6 +49,8 @@ def test_bad_password_displays_error_and_keeps_login_page(
     expect(page).to_have_url(re.compile(r"/login$"))
 
 
+@allure.feature("浏览器回归")
+@allure.story("条目操作")
 def test_item_added_through_ui_survives_reload(
     items_page: Page, account, api, database
 ):
@@ -64,6 +69,8 @@ def test_item_added_through_ui_survives_reload(
     )
 
 
+@allure.feature("浏览器回归")
+@allure.story("条目操作")
 def test_item_edited_through_ui_survives_reload(
     items_page: Page, account, create_item, api, database
 ):
@@ -88,6 +95,8 @@ def test_item_edited_through_ui_survives_reload(
     )
 
 
+@allure.feature("浏览器回归")
+@allure.story("条目操作")
 def test_item_deleted_through_ui_stays_deleted_after_reload(
     items_page: Page, account, create_item, api, database
 ):
@@ -114,6 +123,8 @@ def test_item_deleted_through_ui_stays_deleted_after_reload(
     )
 
 
+@allure.feature("浏览器回归")
+@allure.story("登录与会话")
 def test_logged_out_user_is_redirected_to_login(page: Page):
     page.goto("/items")
     expect(page).to_have_url(re.compile(r"/login$"))

@@ -27,6 +27,7 @@ $postgresData = Join-Path $env:LOCALAPPDATA 'FastapiQa\pgdata18'
 $appState = Join-Path $runtime 'uvicorn.json'
 $appStdout = Join-Path $runtime 'uvicorn.stdout.log'
 $appStderr = Join-Path $runtime 'uvicorn.stderr.log'
+$allure = Join-Path $env:LOCALAPPDATA 'FastapiQa\tools\allure-2.34.1\bin\allure.bat'
 
 function Get-PortOwners([int]$Port) {
     Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue |
@@ -171,8 +172,60 @@ function Show-QaStatus {
     return [int](!$postgresRunning -or !$appRunning)
 }
 
+function Get-QaJUnitScope([string]$Directory, [string[]]$Suites) {
+    foreach ($name in $Suites) {
+        [xml]$report = [IO.File]::ReadAllText((Join-Path $Directory "$name.xml"))
+        $cases = $report.SelectNodes('//testcase')
+        if (!$cases.Count) { throw "No test cases in $name.xml." }
+        $cases | ForEach-Object { "$name/$($_.classname)::$($_.name)" } | Sort-Object
+    }
+}
+
+function Write-QaAllureReport([string]$RunPath, [System.Collections.IDictionary]$Meta) {
+    $results = Join-Path $RunPath 'allure-results'
+    $report = Join-Path $RunPath 'allure-report'
+    $null = New-Item -ItemType Directory -Path $results -Force
+    Copy-Item -LiteralPath (Join-Path $root 'qa_tests\allure_categories.json') -Destination (Join-Path $results 'categories.json')
+    [IO.File]::WriteAllLines((Join-Path $results 'environment.properties'), [string[]]@(
+        "Python=$($Meta.python_version)", "OS=$([Environment]::OSVersion.VersionString)",
+        "BaseURL=$($Meta.base_url)", "Suite=$($Meta.suite)", "Conda=$environment"
+    ))
+    $executor = @{ name = 'Local PowerShell'; reportName = $Meta.run_id }
+    [IO.File]::WriteAllText((Join-Path $results 'executor.json'), ($executor | ConvertTo-Json))
+
+    if ($Meta.complete) {
+        $suites = @($Meta.commands | ForEach-Object { $_.suite })
+        $scope = Get-QaJUnitScope $RunPath $suites
+        $previousRuns = Get-ChildItem -LiteralPath (Split-Path -Parent $RunPath) -Directory -Filter "*-local-$($Meta.suite)" |
+            Where-Object { $_.Name -lt $Meta.run_id } | Sort-Object Name -Descending
+        foreach ($previous in $previousRuns) {
+            $history = Join-Path $previous.FullName 'allure-report\history'
+            if (!(Test-Path -LiteralPath (Join-Path $history 'history-trend.json'))) { continue }
+            try {
+                $prior = Get-Content -LiteralPath (Join-Path $previous.FullName 'meta.json') -Raw | ConvertFrom-Json
+                if (!$prior.complete -or $prior.run_id -ne $previous.Name -or $prior.environment -ne 'local' -or
+                    $prior.suite -ne $Meta.suite -or $prior.pytest_config -ne $Meta.pytest_config -or
+                    $prior.python_version -ne $Meta.python_version -or $prior.base_url -ne $Meta.base_url -or
+                    $prior.conda_environment -ne $Meta.conda_environment -or
+                    $prior.environment_variables.QA_MASK_SCREENSHOTS -ne $Meta.environment_variables.QA_MASK_SCREENSHOTS) { continue }
+                $priorScope = Get-QaJUnitScope $previous.FullName $suites
+            } catch {
+                continue
+            }
+            if (Compare-Object -ReferenceObject $scope -DifferenceObject $priorScope -CaseSensitive) { continue }
+            Copy-Item -LiteralPath $history -Destination (Join-Path $results 'history') -Recurse
+            Write-Host "Allure history: $($previous.Name)"
+            break
+        }
+    }
+
+    & $allure generate $results --output $report | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "Allure report generation failed with exit code $LASTEXITCODE." }
+}
+
 function Invoke-Regression {
     if (!(Test-QaPostgres) -or !(Test-QaApp)) { throw 'Run qa.ps1 start before running regression.' }
+    if (!(Test-Path -LiteralPath $allure)) { throw "Allure 2.34.1 is missing at $allure. See README.md." }
     Assert-LocalDatabase
     $env:QA_BASE_URL = $baseUrl
     Remove-Item Env:QA_DATABASE_URL -ErrorAction SilentlyContinue
@@ -195,17 +248,19 @@ function Invoke-Regression {
     $started = [DateTime]::UtcNow
     $suite = if ($Drill) { 'drill' } else { 'regression' }
     $uiMarker = if ($Drill) { 'drill' } else { 'ui' }
+    $screenshotMode = if ($env:QA_MASK_SCREENSHOTS -eq '1') { 'off' } else { 'only-on-failure' }
     $runId = $started.ToString("yyyyMMdd'T'HHmmssfff", [Globalization.CultureInfo]::InvariantCulture) + "-local-$suite"
     $runDir = "artifacts/runs/$runId"
     $null = New-Item -ItemType Directory -Path 'artifacts/runs' -Force
     $null = New-Item -ItemType Directory -Path $runDir
     $runPath = Join-Path $root $runDir
+    $allureOption = "--alluredir=$runDir/allure-results"
     $commands = @(
         if (!$Drill) {
-            @{ suite = 'api'; arguments = @('-m', 'pytest', '-m', 'api', "--junitxml=$runDir/api.xml") }
+            @{ suite = 'api'; arguments = @('-m', 'pytest', '-m', 'api', "--junitxml=$runDir/api.xml", $allureOption) }
         }
         @{ suite = 'ui'; arguments = @('-m', 'pytest', '-m', $uiMarker, '--browser', 'chromium', "--junitxml=$runDir/ui.xml",
-            "--output=$runDir/playwright", '--tracing=retain-on-failure', '--screenshot=only-on-failure') }
+            "--output=$runDir/playwright", '--tracing=retain-on-failure', "--screenshot=$screenshotMode", $allureOption) }
     )
     $meta = [ordered]@{
         run_id = $runId
@@ -217,7 +272,11 @@ function Invoke-Regression {
         python_version = $pythonVersion
         base_url = $baseUrl
         pytest_config = $configHash
-        environment_variables = @{ QA_RUN_TOKEN = $env:QA_RUN_TOKEN; QA_ENABLE_DRILL = $env:QA_ENABLE_DRILL }
+        environment_variables = @{
+            QA_RUN_TOKEN = $env:QA_RUN_TOKEN
+            QA_ENABLE_DRILL = $env:QA_ENABLE_DRILL
+            QA_MASK_SCREENSHOTS = [int]($screenshotMode -eq 'off')
+        }
         started_at = $started.ToString('o')
         finished_at = $null
         commands = @()
@@ -284,6 +343,12 @@ function Invoke-Regression {
         [Console]::Error.WriteLine($_.Exception.Message)
         if ($meta.exit_code -eq 0) { $meta.exit_code = 1 }
         $meta.complete = $false
+    }
+    try {
+        Write-QaAllureReport $runPath $meta
+    } catch {
+        [Console]::Error.WriteLine($_.Exception.Message)
+        if ($meta.exit_code -eq 0) { $meta.exit_code = 1 }
     }
     $meta.finished_at = [DateTime]::UtcNow.ToString('o')
     try {

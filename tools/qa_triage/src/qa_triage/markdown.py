@@ -26,6 +26,24 @@ def counts_line(label: str, counts: dict) -> str:
     )
 
 
+def make_summary(result: dict) -> str:
+    lines = ["## 回归增量摘要", "", counts_line("本次", result["current"]["counts"])]
+    changes = result["changes"]
+    if changes is None:
+        lines.append("- 无可比基线，本轮只统计执行结果。")
+    else:
+        for key in ("new_failures", "persistent_failures", "recovered"):
+            entries = changes[key]
+            preview = "、".join(code(entry) for entry in entries[:3])
+            if len(entries) > 3:
+                preview += " 等，完整清单见 qa-diagnostics 的 triage.json"
+            lines.append(f"- **{CHANGE_LABELS[key]} {len(entries)}**" + (f" · {preview}" if preview else ""))
+    lines.extend(
+        f"- {code(warning)}" for warning in result["warnings"]
+    )
+    return "\n".join(lines) + "\n"
+
+
 def make_markdown(result: dict) -> str:
     current = result["current"]
     baseline = result["baseline"]

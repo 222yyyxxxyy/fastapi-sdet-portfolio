@@ -6,6 +6,7 @@
 
 - 搭建 pytest、httpx 和 Playwright Chromium 回归，覆盖鉴权、账号隔离、分页、字段边界及条目 CRUD，新增独立数据库断言核对写入与刷新后的跨层一致性。本地归档记录 API 20 条、Chromium 5 条均通过。证据见 [回归实测摘要](../performance/results/20261225T062305726-local-perf/regression-proof.json) 和 [覆盖矩阵](../qa_tests/COVERAGE.md)。
 - 实现用例级账号隔离、按账号精确清理和轮次级残留核查。本地归档的剩余测试账号和条目均为 0。用真实 Chromium 故障演练串联失败 JUnit、截图、trace 和服务日志。证据见 [残留与回归摘要](../performance/results/20261225T062305726-local-perf/regression-proof.json) 和 [演练诊断](../tools/qa_triage/examples/real-drill-no-baseline.json)。
+- 接入 `allure-pytest` 与 Allure 2，使用功能标签、失败分类和附件定位回归问题。两轮本地回归各通过 25 条，第二轮展示两次运行的趋势。演练退出 1，仍生成带真实 Chromium 截图的断言失败报告。 [阶段 8a 验收](ACCEPTANCE.md#阶段-8a-allure-与增量门禁)
 
 **面试追问** · 测试断言中途失败，怎样确保清理和残留检查仍会执行？
 
@@ -32,18 +33,18 @@
 | 本人新增工作 | 隔离数据夹具、Locust 对照、执行计划分析、复合索引迁移和写入探针 |
 | 待确认贡献 | 生产负载代表性、生产数据库迁移执行和线上收益 |
 
-## CI 测试失败诊断 CLI
+## CI 制品脱敏与增量门禁
 
-- 开发标准库 JUnit 诊断 CLI，支持分项与合并报告、参数化用例去重和基线差异，输出 Markdown/JSON。用 36 条单元测试验证解析、状态分类、CLI 退出码与证据路径处理。证据见 [CLI 验证记录](../tools/qa_triage/examples/验证记录.md)。
-- 将诊断接入 PowerShell 入口和 GitHub Actions，按环境和用例范围选取基线，保留原测试失败状态并输出脱敏诊断。使用真实 Chromium 演练和同范围模拟报告验证失败归类及恢复路径。证据见 [验收记录](ACCEPTANCE.md) 和 [CLI 验证记录](../tools/qa_triage/examples/验证记录.md)。
+- 用 `qa_ci_artifacts.py` 重建脱敏 JUnit、Allure 结果、日志和浏览器证据。由 Allure 负责报告展示、失败分类、附件和历史趋势。本地 CI 等价验证覆盖真实测试 JWT、`.env` 凭据、掩码布局截图和嵌套 trace。 [阶段 8a 验收](ACCEPTANCE.md#阶段-8a-allure-与增量门禁)
+- 用 `qa-triage` 比较同分支上次成功基线，在 Step Summary 展示新增失败、持续失败和恢复。可比基线存在时启用 `--fail-on-new-failure`。JUnit 解析、状态变化和退出码相关的 36 条单元测试全通过。 [CLI 验证记录](../tools/qa_triage/examples/验证记录.md)
 - 定位 GitHub Actions 登录 shell 的退出码缺陷。Run #1（`5206807`）通过 36 条 CLI 单测和 25 条回归，数据库残留为 0，已生成 Job Summary 并上传 `qa-diagnostics`。步骤的显式 `exit "$code"` 触发 Ubuntu `~/.bash_logout`，其中的 `clear_console -q` 将退出码 0 覆写为 1，导致作业失败。提交 `6aaa222` 改用 `(exit "$code")` 后，Run #2 云端全绿，Job Summary 记录 25 条回归全部通过，上传 `qa-diagnostics` 和 `qa-baseline-junit`。[FastAPI regression #1](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51748625890)、[FastAPI regression #2](https://github.com/222yyyxxxyy/fastapi-sdet-portfolio/actions/runs/51749779117)
 
 **面试追问** · API/UI 跑失败以后怎样继续诊断，同时保留 CI 失败状态？
 
-**回答要点** · pytest 步骤返回原退出码，诊断与上传步骤使用 `always()`。诊断比较经过脱敏的 JUnit，摘要只引用安全产物。使用同分支成功 JUnit 做基线，找不到时照常输出当轮信息。
+**回答要点** · pytest 步骤通过 `(exit "$code")` 保留原退出码。`always()` 步骤从脱敏数据生成 Allure 报告，并把 JUnit 增量摘要写入 Step Summary。找不到可比基线时保留本轮报告和摘要。
 
 | 归属 | 可核对范围 |
 | --- | --- |
 | 模板自带功能 | 被测应用及其常规测试入口 |
-| 本人新增工作 | JUnit 诊断 CLI、基线选择、诊断证据关联、CI 编排与脱敏 |
-| 待确认贡献 | Run #2 已在云端上传 `qa-baseline-junit`。跨运行下载和基线对比待后续运行记录核验（如 Run #3）。团队采用情况待确认。 |
+| 本人新增工作 | Allure 接入、CI 产物脱敏、同分支基线选择和 Step Summary 增量门禁 |
+| 云端验证范围 | Run #1、#2 是 Allure 接入前的历史记录。带 Allure 的报告上传、跨运行历史继承与门禁待推送后核验。 |
